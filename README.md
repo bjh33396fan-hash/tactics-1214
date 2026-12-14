@@ -11,7 +11,10 @@ board, and four objective kinds on maps that always end.
 
 [![make.fun · best-turn-based-tactics-game-20261213-1600](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
 [![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/bjh33396fan-hash/tactics-1214/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
-[![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/bjh33396fan-hash/tactics-1214/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_campaign=best-turn-based-tactics-game-20261213-1600)
+[![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/bjh33396fan-hash/tactics-1214/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
+
+The storm drowned the coast road, and things built from wreckage are
+walking out of the surf to put the lighthouse out.
 
 ## How to play
 
@@ -21,7 +24,9 @@ board, and four objective kinds on maps that always end.
   range; the forecast panel shows exact damage, the counter, and a
   ☠ KO call before you commit. No dice: what it says is what happens.
 - **Skills** — Riposte, Charge, Volley, Surge (shove foes into the
-  flood), Mend, Aegis. Undo a move before you act.
+  flood), Mend, Aegis. Undo a move before you act. (The 18 skills are
+  six hero specials, eight enemy traits, and four field rules: tide,
+  cover, high ground, counter.)
 - **Enemy intent** — a red ! badge marks each foe that means to hit
   you next. Step out of their reach.
 - **The tide** — the striped column floods next round. Flooded tiles

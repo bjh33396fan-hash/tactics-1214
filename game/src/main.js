@@ -7,7 +7,7 @@
 import { CHAPTERS, COUNTS, HEROES, SKILLS } from './data.js';
 import {
   activeUnit, doAction, doMove, enemyTurn, forecast, moveTiles, newBattle,
-  planIntent, rangeTiles, selfTest, targetsFrom, unitAt,
+  planIntent, rangeTiles, selfTest, targetsFrom, turnOrder, unitAt,
 } from './engine.js';
 import { BUTTONS, draw, tileAtPixel } from './render.js';
 import { sfx, toggleMute } from './audio.js';
@@ -295,8 +295,10 @@ function shotScene(n) {
   const idx = n === 1 ? 6 : n === 2 ? 2 : 11;
   const state = newBattle(idx, { warden: 4, lancer: 4, archer: 3, caller: 3, mender: 3, bulwark: 4 });
   ui.battle = state; ui.screen = 'battle';
-  if (n === 1) { // Beacon Hill, round 4: archer lines up the revenant
-    state.round = 4; state.tideCol = 2;
+  if (n === 1) { // Beacon Hill, round 3: archer lines up the husk
+    // Round and tide agree with the engine: tideStart 1 floods one
+    // column at each round's end, so round 3 stands at tideCol 2.
+    state.round = 3; state.tideCol = 2;
     place(state, 'Mara', 7, 3, 27); place(state, 'Theo', 6, 2, 30);
     const ilsa = place(state, 'Ilsa', 6, 4, 24);
     place(state, 'Sef', 5, 5, 19); place(state, 'June', 6, 5, 26);
@@ -330,8 +332,9 @@ function shotScene(n) {
     ui.forecastTarget = kelp;
     ui.forecast = forecast(state, theo, kelp, 6, 4);
     ui.hint = 'Blue = move · red = spear range from there.';
-  } else { // The Drowned Bell, round 5, Mara steps in
-    state.round = 5; state.tideCol = 3;
+  } else { // The Drowned Bell, round 3, Mara steps in
+    // tideStart 2, one column per round: round 3 stands at tideCol 3.
+    state.round = 3; state.tideCol = 3;
     const mara = place(state, 'Mara', 8, 3, 31);
     place(state, 'Theo', 7, 2, 24); place(state, 'Ilsa', 6, 5, 24);
     place(state, 'Sef', 7, 5, 18); place(state, 'June', 6, 3, 26);
@@ -349,6 +352,17 @@ function shotScene(n) {
   }
   planIntent(state);
   state.log.push(ui.hint);
+  // Everyone faster than the active unit has already acted this
+  // round, exactly as a real queue would leave them.
+  for (const u of turnOrder(state)) {
+    if (u.id === state.activeId) break;
+    u.acted = true;
+  }
+  // Action-phase scenes arrived by moving, so undo is honestly live.
+  if (ui.phase === 'action') {
+    const a = activeUnit(state);
+    ui.undoPos = { x: a.x, y: a.y };
+  }
 }
 
 if (params.get('play') === 'selftest') {

@@ -77,8 +77,10 @@ const M = (name, objective, goal, tideStart, rows, heroes, foes, intro) =>
   ({ name, objective, goal, tideStart, rows, heroes, foes, intro });
 
 // Twelve chapters, west sea to east beacon. Heroes deploy at the given
-// tiles; foes are [enemyId, x, y]. The tide floods from column tideStart
-// westward-in: round 1 floods tideStart, each later round one more.
+// tiles; foes are [enemyId, x, y]. The tide starts west of tideStart
+// and floods one more column at each round's end, eastward: during
+// round r the flooded front stands at tideStart + r - 2, and the
+// striped column east of it floods when the round ends.
 export const CHAPTERS = [
   M('First Light', 'rout', 'Rout every husk', 0,
     ['WW~~....T...', 'W~~..,,..T..', '~~...,,...^.', '~..,,..##...', '~....,,.....', '~~..,....T..', 'W~~....,,...', 'WW~~..T...B.'],

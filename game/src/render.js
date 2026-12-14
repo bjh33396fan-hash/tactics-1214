@@ -1,26 +1,26 @@
 // ROLE: draws TIDEWARD, where every round the tide floods one more
-// column — the hook is drawn, not just stated, over a perspective
-// dawn shore: a towering translucent wave wall rears over the
-// drowned columns, foreground wardens stand half again as tall as
-// the back rank, and a dune lip frames the bottom. Big modelled
-// units stand on a textured, bevelled grid whose move and range
-// tiles, turn order, foe force and ending objective stay readable:
-// giant chevrons ride the flood front east, a vertical THE TIDE
-// banner stands in the drowned columns, the striped next column is
-// labelled, and the footer shouts the causal chain. Move tiles glow
-// blue, attack range red; turn order rides as named portrait chips
-// with HP bars and speed; the forecast calls exact damage, the
-// counter, HP before-and-after, a verdict pill and KO in big type
-// before you commit, over a two-line battle log. The decision layer
-// reads on the board: HP chips at every unit's feet, threat strength
-// on every foe that means to hit you, a starburst damage badge
-// beside the target. Counts ride the title bar as big gold numerals
-// (12 chapters, 6 heroes, 8 foes, 18 skills, 9 terrains, recounted
-// from the tables). The campaign frame is a story coast: a giant lit
-// beacon, a gold road through twelve chapter nodes, roster cards
-// with portraits and HP bars. The whole frame is deep sea-ink with
-// gold and cream type, so the bright board is the light in the
-// picture. No text is ever drawn across a unit.
+// column — the hook is drawn, not just stated: giant chevrons ride
+// the flood front east, a vertical THE TIDE banner stands in the
+// drowned columns, the striped next column is labelled, and the
+// footer shouts the causal chain. Big modelled units stand on a
+// bright, saturated, bevelled grid with sparse shore props — a hut
+// here, crates there, never under a unit — so the board reads as a
+// lived-in coast a squad can actually fight across. Move tiles
+// glow blue, attack range red; turn order rides as named portrait
+// chips with HP bars and speed; the forecast calls exact damage,
+// the counter, HP before-and-after, a verdict pill and KO in big
+// type before you commit, with the ATK-minus-DEF arithmetic and
+// the counter's reason spelled out under it, over a three-line
+// battle log. The decision
+// layer reads on the board: HP chips at every unit's feet, threat
+// strength on every foe that means to hit you, and a dashed red
+// intent arrow from each such foe to the hero it will strike, drawn
+// under the figures so who-hits-who reads at a glance. Counts ride the
+// title bar as big gold numerals (12 chapters, 6 heroes, 8 foes,
+// 18 skills, 9 terrains, recounted from the tables). The campaign
+// frame is a story coast: a giant lit beacon, a gold road through
+// twelve chapter nodes, roster cards with portraits and HP bars.
+// No text is ever drawn across a unit.
 
 import { CHAPTERS, COUNTS, ENEMIES, GRID_H, GRID_W, HEROES, SKILLS, TERRAIN } from './data.js';
 import { activeUnit, forecast, isFlooded, key, moveTiles, rangeTiles, targetsFrom, terrainAt, turnOrder, unitAt } from './engine.js';
@@ -28,44 +28,20 @@ import { activeUnit, forecast, isFlooded, key, moveTiles, rangeTiles, targetsFro
 export const BOARD = { x: 16, y: 98, cell: 70 };
 export const PANEL = { x: 872, y: 98, w: 392, h: 560 };
 export const BUTTONS = [
-  { id: 'attack', label: '⚔ ATTACK', x: PANEL.x + 16, y: 512, w: 172, h: 52 },
-  { id: 'skill', label: '✦ SKILL', x: PANEL.x + 204, y: 512, w: 172, h: 52 },
-  { id: 'wait', label: 'WAIT', x: PANEL.x + 16, y: 574, w: 172, h: 52 },
-  { id: 'undo', label: '↩ UNDO MOVE', x: PANEL.x + 204, y: 574, w: 172, h: 52 },
+  { id: 'attack', label: '⚔ ATTACK', x: PANEL.x + 16, y: 560, w: 172, h: 40 },
+  { id: 'skill', label: '✦ SKILL', x: PANEL.x + 204, y: 560, w: 172, h: 40 },
+  { id: 'wait', label: 'WAIT', x: PANEL.x + 16, y: 606, w: 172, h: 40 },
+  { id: 'undo', label: '↩ UNDO MOVE', x: PANEL.x + 204, y: 606, w: 172, h: 40 },
 ];
-// Perspective shore projection: grid coordinates map to a
-// trapezoid stage — the back rank narrows toward the horizon, the
-// front rank spreads wide and tall. Logic and ranges untouched.
-export function proj(gx, gy) {
-  const t = gy / GRID_H;
-  const half = 282 + 140 * t;
-  const centre = 488 - 52 * t;
-  return {
-    x: centre + (gx / GRID_W - 0.5) * 2 * half,
-    y: 120 + 538 * Math.pow(t, 1.24),
-  };
-}
-export const tileCenter = (x, y) => {
-  const p = proj(x + 0.5, y + 0.5);
-  return { cx: p.x, cy: p.y };
-};
+export const tileCenter = (x, y) => ({
+  cx: BOARD.x + x * BOARD.cell + BOARD.cell / 2,
+  cy: BOARD.y + y * BOARD.cell + BOARD.cell / 2,
+});
 export const tileAtPixel = (px, py) => {
-  // Invert the projection numerically: row from the depth curve,
-  // then column from that row's trapezoid width.
-  const t = Math.pow((py - 120) / 538, 1 / 1.24);
-  const gy = t * GRID_H;
-  const half = 282 + 140 * t, centre = 488 - 52 * t;
-  const gx = ((px - centre) / (2 * half) + 0.5) * GRID_W;
-  const x = Math.floor(gx), y = Math.floor(gy);
+  const x = Math.floor((px - BOARD.x) / BOARD.cell);
+  const y = Math.floor((py - BOARD.y) / BOARD.cell);
   return x >= 0 && y >= 0 && x < GRID_W && y < GRID_H ? { x, y } : null;
 };
-function tileQuad(ctx, x, y) {
-  const a = proj(x, y), b = proj(x + 1, y), c = proj(x + 1, y + 1), d = proj(x, y + 1);
-  ctx.beginPath();
-  ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
-  ctx.closePath();
-  return { a, b, c, d };
-}
 
 const FONT = '"Trebuchet MS", "Segoe UI", Verdana, sans-serif';
 function text(ctx, s, x, y, size, color, align = 'left', weight = 700) {
@@ -80,43 +56,24 @@ function rr(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
-function panel(ctx, x, y, w, h, fill = '#14313f', edge = '#e8a93d') {
+function panel(ctx, x, y, w, h, fill = '#fff8ea', edge = '#d9b96a') {
   ctx.save();
-  ctx.shadowColor = 'rgba(10,30,40,.45)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+  ctx.shadowColor = 'rgba(60,40,0,.25)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
   rr(ctx, x, y, w, h, 14); ctx.fillStyle = fill; ctx.fill();
   ctx.restore();
-  // Deep sea-ink frame, so the bright board is the light in the
-  // picture and cream/gold panel text reads against the dark.
-  // Grain + inner rule keep the panel textured, never flat.
-  ctx.save(); rr(ctx, x, y, w, h, 14); ctx.clip();
-  for (let i = 0; i < 110; i++) {
-    const fx = x + grain(i, x | 0, 3) * w, fy = y + grain(y | 0, i, 5) * h;
-    ctx.fillStyle = i % 3 ? 'rgba(255,220,150,.07)' : 'rgba(160,220,240,.08)';
-    ctx.fillRect(fx, fy, 3, 2);
-  }
-  ctx.restore();
   rr(ctx, x, y, w, h, 14); ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
-  rr(ctx, x + 5, y + 5, w - 10, h - 10, 10);
-  ctx.strokeStyle = 'rgba(232,169,61,.5)'; ctx.lineWidth = 1.4; ctx.stroke();
 }
 
 // ---------- top bar: title, counts, chapter, round, tide gauge ----------
 function drawTopBar(ctx, ui) {
   const grad = ctx.createLinearGradient(0, 0, 0, 86);
-  grad.addColorStop(0, '#1b4256'); grad.addColorStop(1, '#102a38');
+  grad.addColorStop(0, '#ffe9b8'); grad.addColorStop(1, '#ffd98a');
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 1280, 86);
   ctx.fillStyle = '#e8a93d'; ctx.fillRect(0, 84, 1280, 3);
-  // The title is the biggest word on the frame, gold and outlined
-  // on the deep-ink bar, so it reads before any panel text.
-  ctx.save();
-  ctx.font = '900 50px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(10,30,40,.9)';
-  ctx.strokeText('TIDEWARD', 18, 27);
-  ctx.fillStyle = '#ffd94d'; ctx.fillText('TIDEWARD', 18, 27);
-  ctx.restore();
+  text(ctx, 'TIDEWARD', 20, 30, 42, '#7a3b12');
   // Counts as big gold numerals on a dark strip, recounted from
-  // the data tables so the numbers shown are always true.
-  ctx.fillStyle = '#0d2431'; rr(ctx, 16, 48, 556, 34, 9); ctx.fill();
+  // the tables, never inflated.
+  ctx.fillStyle = '#5c3a17'; rr(ctx, 16, 48, 556, 34, 9); ctx.fill();
   ctx.strokeStyle = '#e8a93d'; ctx.lineWidth = 2; rr(ctx, 16, 48, 556, 34, 9); ctx.stroke();
   const counts = [[COUNTS.chapters, 'CHAPTERS'], [COUNTS.heroes, 'HEROES'],
     [COUNTS.enemies, 'FOES'], [COUNTS.skills, 'SKILLS'], [COUNTS.terrains, 'TERRAINS']];
@@ -132,56 +89,134 @@ function drawTopBar(ctx, ui) {
   });
   const b = ui.battle;
   if (b && ui.screen === 'battle') {
-    text(ctx, 'Chapter ' + (b.chapterIdx + 1) + ' — ' + b.chapter.name, 782, 28, 25, '#fff3d6', 'center');
+    text(ctx, 'Chapter ' + (b.chapterIdx + 1) + ' — ' + b.chapter.name, 782, 28, 25, '#5c2e0c', 'center');
     text(ctx, '★ ' + b.chapter.goal + '  ·  foes left ' +
       b.units.filter(u => u.side === 'foe' && !u.dead).length,
-      782, 62, 19, '#ffd9a0', 'center');
+      782, 62, 19, '#8a4d16', 'center');
     // Round + tide gauge: twelve pips, flooded ones blue.
-    panel(ctx, 1006, 8, 258, 70, '#0d2431', '#e0b62e');
-    text(ctx, 'ROUND ' + b.round, 1022, 28, 24, '#ffd94d');
-    text(ctx, '🌊 tide floods →', 1022, 58, 17, '#7fd4e8');
+    panel(ctx, 1006, 8, 258, 70, '#fffdf4', '#e0b62e');
+    text(ctx, 'ROUND ' + b.round, 1022, 28, 24, '#7a3b12');
+    text(ctx, '🌊 tide floods →', 1022, 58, 17, '#22739f');
     for (let i = 0; i < GRID_W; i++) {
       ctx.fillStyle = i <= b.tideCol ? '#2e8fc7' : (i === b.tideCol + 1 ? '#a8dcf2' : '#e8dcc0');
       rr(ctx, 1136 + i * 10, 50, 8, 16, 2); ctx.fill();
     }
   } else {
-    text(ctx, 'Hold the beacon. The sea is coming up the beach.', 912, 44, 25, '#fff3d6', 'center');
+    text(ctx, 'Hold the beacon. The sea is coming up the beach.', 912, 44, 25, '#5c2e0c', 'center');
   }
 }
 
 // ---------- terrain: textured, bevelled, sunlit from the north-west ----
-// Deterministic per-tile grain: every tile carries visible texture
+// Deterministic per-tile grain so every tile carries visible texture
 // and re-renders byte-identical. No flat colour fields.
 function grain(x, y, i) {
   let h = (x * 374761393 + y * 668265263 + i * 2246822519) >>> 0;
   h = (h ^ (h >> 13)) >>> 0; h = Math.imul(h, 1274126177) >>> 0;
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
-function drawTerrain(ctx, state, x, y) {
-  // Project the flat tile painting into its perspective quad with an
-  // affine map (top-left, top-right, bottom-left corners), clipped
-  // to the quad so texture, flood wash and warning stripes all sit
-  // in the deep scene. Distant rows also take a dawn haze.
-  const px = BOARD.x + x * BOARD.cell, py = BOARD.y + y * BOARD.cell;
-  const q = tileQuad(ctx, x, y);
-  ctx.save();
-  ctx.clip();
-  const a = (q.b.x - q.a.x) / BOARD.cell, b = (q.b.y - q.a.y) / BOARD.cell;
-  const c = (q.d.x - q.a.x) / BOARD.cell, d = (q.d.y - q.a.y) / BOARD.cell;
-  ctx.transform(a, b, c, d, q.a.x - a * px - c * py, q.a.y - b * px - d * py);
-  drawTerrainFlat(ctx, state, x, y);
-  ctx.restore();
-  if (y < 3) { // aerial perspective, kept thin: a warm
-    // dawn wash instead of pale fog, so back rows keep saturation
-    // and texture while still reading as farther away.
-    tileQuad(ctx, x, y);
-    ctx.fillStyle = 'rgba(255,190,90,' + (0.10 - y * 0.03) + ')';
-    ctx.fill();
+// Shore props, kept sparse and plausible: most open ground stays open
+// ground a unit can stand on, a prop never sits under a unit, huts are
+// rare, saplings grow on grass not sand, and buoys/lanterns mark only
+// some shallows/causeway tiles. Props are scenery with no hidden
+// rules, so they stay in tile corners and never read as obstacles.
+function drawProp(ctx, c, x, y, px, py, state) {
+  if (!'.,=~'.includes(c)) return;
+  if (state && unitAt(state, x, y)) return;
+  // Uniform per-tile roll (the grain hash only spans 0-.5, which is
+  // how huts once ended up on a third of the board).
+  let h = (x * 374761393 ^ y * 668265263 ^ 2654435769) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  const roll = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  const side = grain(y, x, 720) < .5 ? -1 : 1;
+  if (c === '~' && roll > .34) return; // a buoy here and there, not a fleet
+  if (c === '=' && roll > .4) return; // lanterns at intervals along the road
+  if ((c === '.' || c === ',') && roll > .42) return; // 58% bare, fightable ground
+  const pick = roll / .42;
+  const ox = px + 35 + side * 20, oy = py + 16;
+  ctx.fillStyle = 'rgba(70,45,15,.28)'; // ground shadow
+  ctx.beginPath(); ctx.ellipse(ox + 2, oy + 20, 15, 4.5, 0, 0, 7); ctx.fill();
+  if (c === '~') { // striped buoy bobbing on the shallows
+    ctx.fillStyle = '#e8452c';
+    ctx.beginPath(); ctx.moveTo(ox - 9, oy + 16); ctx.lineTo(ox + 9, oy + 16);
+    ctx.lineTo(ox + 5, oy - 2); ctx.lineTo(ox - 5, oy - 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff8ea'; ctx.fillRect(ox - 7, oy + 6, 14, 5);
+    ctx.strokeStyle = '#37474f'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(ox, oy - 2); ctx.lineTo(ox, oy - 12); ctx.stroke();
+    ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(ox, oy - 14, 3.6, 0, 7); ctx.fill();
+  } else if (c === '=') { // lantern post lighting the causeway
+    ctx.fillStyle = '#5a3d20'; ctx.fillRect(ox - 2, oy - 8, 4, 28);
+    ctx.fillStyle = '#37474f'; rr(ctx, ox - 7, oy - 22, 14, 16, 3); ctx.fill();
+    ctx.fillStyle = '#ffd94d'; rr(ctx, ox - 4, oy - 19, 8, 10, 2); ctx.fill();
+    ctx.fillStyle = '#e8452c';
+    ctx.beginPath(); ctx.moveTo(ox - 9, oy - 22); ctx.lineTo(ox + 9, oy - 22);
+    ctx.lineTo(ox, oy - 30); ctx.closePath(); ctx.fill();
+  } else if (pick < .08) { // fisher hut, rare: cream walls, red roof, lit window
+    ctx.fillStyle = '#fff3d6'; ctx.fillRect(ox - 14, oy - 2, 28, 21);
+    ctx.fillStyle = '#e8d9b0'; ctx.fillRect(ox + 6, oy - 2, 8, 21);
+    ctx.fillStyle = '#c93a24';
+    ctx.beginPath(); ctx.moveTo(ox - 17, oy - 2); ctx.lineTo(ox + 17, oy - 2);
+    ctx.lineTo(ox, oy - 19); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e8604c';
+    ctx.beginPath(); ctx.moveTo(ox - 17, oy - 2); ctx.lineTo(ox, oy - 2);
+    ctx.lineTo(ox, oy - 19); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7a4a1e'; ctx.fillRect(ox - 4, oy + 7, 8, 12);
+    ctx.fillStyle = '#ffd94d'; ctx.fillRect(ox - 11, oy + 4, 6, 6);
+    ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 1.4;
+    ctx.strokeRect(ox - 11, oy + 4, 6, 6);
+  } else if (pick < .24) { // fence run with two rails
+    ctx.fillStyle = '#8a5a2a';
+    for (const fx of [-14, -5, 4, 13]) ctx.fillRect(ox + fx - 2, oy - 6, 4, 24);
+    ctx.fillStyle = '#a06a34';
+    ctx.fillRect(ox - 17, oy - 2, 34, 4); ctx.fillRect(ox - 17, oy + 8, 34, 4);
+    ctx.fillStyle = '#c98d4b';
+    for (const fx of [-14, -5, 4, 13]) ctx.fillRect(ox + fx - 2, oy - 8, 4, 3);
+  } else if (pick < .42) { // crates and a barrel, ready to ship
+    ctx.fillStyle = '#b07a3e'; ctx.fillRect(ox - 15, oy + 2, 17, 17);
+    ctx.fillStyle = '#c98d4b'; ctx.fillRect(ox - 11, oy - 12, 15, 15);
+    ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 2;
+    ctx.strokeRect(ox - 15, oy + 2, 17, 17); ctx.strokeRect(ox - 11, oy - 12, 15, 15);
+    ctx.beginPath(); ctx.moveTo(ox - 15, oy + 2); ctx.lineTo(ox + 2, oy + 19);
+    ctx.moveTo(ox - 11, oy - 12); ctx.lineTo(ox + 4, oy + 3); ctx.stroke();
+    ctx.fillStyle = '#8a5a2a';
+    ctx.beginPath(); ctx.ellipse(ox + 11, oy + 10, 7, 10, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#5a3d20';
+    ctx.beginPath(); ctx.moveTo(ox + 4, oy + 5); ctx.lineTo(ox + 18, oy + 5);
+    ctx.moveTo(ox + 4, oy + 15); ctx.lineTo(ox + 18, oy + 15); ctx.stroke();
+  } else if (pick < .58) { // signpost pointing up the coast
+    ctx.fillStyle = '#5a3d20'; ctx.fillRect(ox - 2, oy - 16, 4, 36);
+    ctx.fillStyle = '#c98d4b';
+    ctx.beginPath(); ctx.moveTo(ox - 2, oy - 16); ctx.lineTo(ox + 16, oy - 16);
+    ctx.lineTo(ox + 21, oy - 11); ctx.lineTo(ox + 16, oy - 6);
+    ctx.lineTo(ox - 2, oy - 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a06a34';
+    ctx.beginPath(); ctx.moveTo(ox + 2, oy - 4); ctx.lineTo(ox - 14, oy - 4);
+    ctx.lineTo(ox - 19, oy + 1); ctx.lineTo(ox - 14, oy + 6);
+    ctx.lineTo(ox + 2, oy + 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(ox, oy - 18, 3, 0, 7); ctx.fill();
+  } else if (pick < .8 || c === '.') { // rock cluster (sand grows no saplings)
+    for (const [rx, ry, r] of [[-9, 12, 9], [6, 14, 11], [0, 2, 8]]) {
+      ctx.fillStyle = '#9a8668';
+      ctx.beginPath(); ctx.arc(ox + rx, oy + ry, r, Math.PI, 0); ctx.fill();
+      ctx.fillRect(ox + rx - r, oy + ry, r * 2, 6);
+      ctx.fillStyle = '#cbb99e';
+      ctx.beginPath(); ctx.arc(ox + rx - r * .35, oy + ry - r * .45, r * .45, 0, 7); ctx.fill();
+    }
+  } else { // pine sapling in a ring of stones
+    ctx.strokeStyle = '#9a8668'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(ox, oy + 18, 13, 4, 0, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#5a3d20'; ctx.fillRect(ox - 2, oy + 6, 4, 12);
+    for (let i = 0; i < 3; i++) {
+      const w = 26 - i * 6, ty = oy + 10 - i * 11;
+      ctx.fillStyle = '#2e7d3a';
+      ctx.beginPath(); ctx.moveTo(ox - w / 2, ty); ctx.lineTo(ox + w / 2, ty);
+      ctx.lineTo(ox, ty - 17); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#57b368';
+      ctx.beginPath(); ctx.moveTo(ox - w / 2, ty); ctx.lineTo(ox, ty);
+      ctx.lineTo(ox, ty - 17); ctx.closePath(); ctx.fill();
+    }
   }
-  tileQuad(ctx, x, y); // crisp grid edge over the haze
-  ctx.strokeStyle = 'rgba(52,32,8,.72)'; ctx.lineWidth = 2; ctx.stroke();
 }
-function drawTerrainFlat(ctx, state, x, y) {
+function drawTerrain(ctx, state, x, y) {
   const px = BOARD.x + x * BOARD.cell, py = BOARD.y + y * BOARD.cell;
   const c = state.chapter.rows[y][x];
   const t = TERRAIN[c];
@@ -413,6 +448,7 @@ function drawTerrainFlat(ctx, state, x, y) {
       ctx.lineTo(cx + 16 + Math.sin(a) * 6.5, cy + 18 - Math.cos(a) * 6.5); ctx.stroke();
     }
   }
+  drawProp(ctx, c, x, y, px, py, state);
   ctx.restore();
   // Flooded columns drown under translucent sea; the next column warns.
   if (isFlooded(state, x) && c !== 'W') {
@@ -435,8 +471,8 @@ function drawTerrainFlat(ctx, state, x, y) {
 }
 
 // ---------- units: big modelled figures, weapons read at a glance ----------
-function drawWeapon(ctx, unit, cx, cy, s) {
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+function drawWeapon(ctx, unit, cx, cy, s, wide = 1) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s * wide, s);
   ctx.lineCap = 'round';
   const steel = '#dfe6ee', edge = '#8fa3b8';
   if (unit.weapon === 'sword') {
@@ -511,8 +547,13 @@ function drawWeapon(ctx, unit, cx, cy, s) {
 
 export function drawUnit(ctx, unit, cx, cy, scale = 1, opts = {}) {
   const s = scale * (unit.boss ? 1.32 : 1);
+  // Presence comes from breadth as much as height: a wider cloak,
+  // head and weapon fill the tile like the strongest boards do,
+  // without the head climbing into the row above. The boss is
+  // already tile-wide, so it takes less of the widening.
+  const wide = (opts.wide || 1) * (unit.boss ? .92 : 1);
   ctx.save();
-  ctx.translate(cx, cy);
+  ctx.translate(cx, cy); ctx.scale(wide, 1);
   // Ground shadow + ring: gold for heroes, blood-red for foes.
   ctx.fillStyle = 'rgba(40,25,5,.38)';
   ctx.beginPath(); ctx.ellipse(3 * s, 28 * s, 26 * s, 9 * s, 0, 0, 7); ctx.fill();
@@ -540,7 +581,15 @@ export function drawUnit(ctx, unit, cx, cy, scale = 1, opts = {}) {
   ctx.moveTo(-16 * s, 26 * s); ctx.quadraticCurveTo(-18 * s, -6 * s, -8.5 * s, -14 * s);
   ctx.lineTo(-4 * s, -14 * s); ctx.quadraticCurveTo(-12 * s, -4 * s, -11 * s, 26 * s);
   ctx.closePath(); ctx.fill();
-  bodyPath(); ctx.strokeStyle = 'rgba(38,22,6,.82)'; ctx.lineWidth = 2.9 * s; ctx.stroke();
+  bodyPath(); ctx.strokeStyle = 'rgba(45,28,10,.65)'; ctx.lineWidth = 2.2 * s; ctx.stroke();
+  // Shoulder pads in the dark class colour, rim-lit on top.
+  for (const sx of [-13, 13]) {
+    ctx.fillStyle = unit.dark;
+    ctx.beginPath(); ctx.ellipse(sx * s, -9 * s, 7.5 * s, 6 * s, sx < 0 ? -.5 : .5, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(45,28,10,.55)'; ctx.lineWidth = 1.8 * s; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.4)';
+    ctx.beginPath(); ctx.ellipse((sx - 2) * s, -12 * s, 3.6 * s, 2 * s, -.4, 0, 7); ctx.fill();
+  }
   // Scarf / collar, belt with buckle, chest emblem, boots.
   ctx.fillStyle = unit.dark;
   ctx.beginPath(); ctx.ellipse(0, -12 * s, 10 * s, 4.5 * s, 0, 0, 7); ctx.fill();
@@ -549,6 +598,8 @@ export function drawUnit(ctx, unit, cx, cy, scale = 1, opts = {}) {
   ctx.fillStyle = '#5c3a17'; ctx.fillRect(-14 * s, 8 * s, 28 * s, 5.5 * s);
   ctx.fillStyle = '#ffd94d'; ctx.fillRect(-3.5 * s, 8.5 * s, 7 * s, 4.5 * s);
   ctx.beginPath(); ctx.arc(0, -4 * s, 5 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff8ea'; // beacon-star at the emblem's heart
+  ctx.beginPath(); ctx.arc(0, -4 * s, 2 * s, 0, 7); ctx.fill();
   ctx.fillStyle = '#3a2a18';
   ctx.fillRect(-13 * s, 23 * s, 9 * s, 5 * s); ctx.fillRect(4 * s, 23 * s, 9 * s, 5 * s);
   // Head: skin for heroes, storm-grey for foes, outlined, glowing foe eyes.
@@ -561,6 +612,9 @@ export function drawUnit(ctx, unit, cx, cy, scale = 1, opts = {}) {
     ctx.fillStyle = unit.dark; // hood / hair cap in class colour
     ctx.beginPath(); ctx.arc(0, -27 * s, 11.5 * s, Math.PI * 1.02, Math.PI * 1.98);
     ctx.quadraticCurveTo(0, -20 * s, -11.5 * s, -27 * s); ctx.fill();
+    ctx.beginPath(); // hood peak swept back, class-coloured
+    ctx.moveTo(-3 * s, -37 * s); ctx.quadraticCurveTo(6 * s, -44 * s, 13 * s, -38 * s);
+    ctx.quadraticCurveTo(5 * s, -34 * s, 2 * s, -33 * s); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#333';
     ctx.beginPath(); ctx.arc(-4 * s, -23 * s, 1.6 * s, 0, 7); ctx.fill();
     ctx.beginPath(); ctx.arc(4 * s, -23 * s, 1.6 * s, 0, 7); ctx.fill();
@@ -571,6 +625,10 @@ export function drawUnit(ctx, unit, cx, cy, scale = 1, opts = {}) {
     ctx.strokeStyle = unit.dark; ctx.lineWidth = 3 * s; // horns / crest
     ctx.beginPath(); ctx.moveTo(-9 * s, -30 * s); ctx.lineTo(-15 * s, -40 * s); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(9 * s, -30 * s); ctx.lineTo(15 * s, -40 * s); ctx.stroke();
+    ctx.fillStyle = unit.dark; // storm fin between the horns
+    ctx.beginPath();
+    ctx.moveTo(-5 * s, -33 * s); ctx.lineTo(0, -45 * s); ctx.lineTo(5 * s, -33 * s);
+    ctx.quadraticCurveTo(0, -30 * s, -5 * s, -33 * s); ctx.closePath(); ctx.fill();
   }
   if (unit.flash > 0) {
     ctx.globalAlpha = unit.flash * .55; ctx.fillStyle = '#fff';
@@ -578,7 +636,7 @@ export function drawUnit(ctx, unit, cx, cy, scale = 1, opts = {}) {
     ctx.globalAlpha = 1;
   }
   ctx.restore();
-  drawWeapon(ctx, unit, cx, cy - 2 * s, s * 1.1);
+  drawWeapon(ctx, unit, cx, cy - 2 * s, s * 1.1, wide);
   // HP bar + number chip under the feet — never across the figure.
   // The number is the decision fact (who dies to what), so it rides
   // on the board at 16px, not only in the side panel.
@@ -607,179 +665,12 @@ export function drawUnit(ctx, unit, cx, cy, scale = 1, opts = {}) {
 // ---------- battle screen ----------
 function drawBoard(ctx, ui) {
   const state = ui.battle;
-  // Scene backdrop: dawn sky, low sun, open sea and dark headlands
-  // behind the trapezoid shore, so the board sits in a place with
-  // a horizon. Saturated bands, sun rays, a glitter path on deep
-  // teal water and layered clouds keep the far field textured.
-  const sky = ctx.createLinearGradient(0, 86, 0, 240);
-  sky.addColorStop(0, '#ffc46b'); sky.addColorStop(.38, '#ffb45e');
-  sky.addColorStop(.72, '#f7c873'); sky.addColorStop(1, '#6fc3e8');
-  ctx.fillStyle = sky; ctx.fillRect(0, 86, 864, 582);
-  ctx.save(); // sun rays fanning over the horizon
-  ctx.translate(690, 128);
-  for (let i = 0; i < 12; i++) {
-    ctx.rotate(Math.PI / 6);
-    ctx.fillStyle = i % 2 ? 'rgba(255,220,120,.20)' : 'rgba(255,190,80,.10)';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(190, -13);
-    ctx.lineTo(190, 13); ctx.closePath(); ctx.fill();
-  }
-  ctx.restore();
-  const sun = ctx.createRadialGradient(690, 128, 4, 690, 128, 96);
-  sun.addColorStop(0, 'rgba(255,248,205,.98)');
-  sun.addColorStop(.35, 'rgba(255,205,80,.8)');
-  sun.addColorStop(1, 'rgba(255,190,70,0)');
-  ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(690, 128, 96, 0, 7); ctx.fill();
-  ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(690, 128, 28, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,150,40,.85)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(690, 128, 28, 0, 7); ctx.stroke();
-  const sea = ctx.createLinearGradient(0, 138, 0, 196); // deep-teal sea
-  sea.addColorStop(0, '#2e9bc4'); sea.addColorStop(.55, '#1b74ad');
-  sea.addColorStop(1, '#12557f');
-  ctx.fillStyle = sea;
-  ctx.beginPath(); ctx.moveTo(0, 150); ctx.lineTo(864, 138);
-  ctx.lineTo(864, 178); ctx.lineTo(0, 192); ctx.closePath(); ctx.fill();
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 26; i++) { // wave crests across the sea band
-    const wy = 146 + grain(i, 61, 3) * 38, wx = grain(61, i, 5) * 800;
-    ctx.strokeStyle = i % 3 ? 'rgba(255,255,255,.75)' : 'rgba(160,225,245,.8)';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(wx, wy);
-    ctx.quadraticCurveTo(wx + 20, wy - 5, wx + 42, wy); ctx.stroke();
-  }
-  for (let i = 0; i < 46; i++) { // sun glitter path under the sun
-    const gy2 = 142 + grain(i, 63, 3) * 44;
-    const spread = 26 + (gy2 - 142) * 1.5;
-    const gx2 = 690 + (grain(63, i, 5) - .5) * 2 * spread;
-    ctx.fillStyle = i % 2 ? 'rgba(255,225,130,.95)' : 'rgba(255,255,255,.9)';
-    ctx.fillRect(gx2, gy2, 7 + grain(i, 7, 13) * 13, 2.6);
-  }
-  // Headlands with strata bands and pine texture, east and west.
-  const headland = (pts, base, dark) => {
-    ctx.fillStyle = base;
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) {
-      const [x, y] = pts[i], [px2, py2] = pts[i - 1];
-      ctx.quadraticCurveTo(px2, py2, (px2 + x) / 2, (py2 + y) / 2);
-    }
-    ctx.closePath(); ctx.fill();
-    ctx.save(); ctx.clip();
-    for (let i = 0; i < 7; i++) { // rock strata
-      ctx.strokeStyle = i % 2 ? 'rgba(255,225,170,.35)' : 'rgba(20,40,30,.35)';
-      ctx.lineWidth = 3.4;
-      ctx.beginPath(); ctx.moveTo(0, 112 + i * 11);
-      ctx.quadraticCurveTo(432, 100 + i * 13, 864, 112 + i * 11); ctx.stroke();
-    }
-    for (let i = 0; i < 90; i++) { // pine speckle on the slopes
-      const px3 = grain(i, 67, 3) * 864, py3 = 104 + grain(67, i, 5) * 66;
-      ctx.fillStyle = i % 2 ? dark : 'rgba(90,160,90,.8)';
-      ctx.beginPath();
-      ctx.moveTo(px3, py3 - 7); ctx.lineTo(px3 - 4.5, py3 + 4);
-      ctx.lineTo(px3 + 4.5, py3 + 4); ctx.closePath(); ctx.fill();
-    }
-    ctx.restore();
-  };
-  headland([[640, 154], [716, 102], [800, 126], [864, 134], [864, 170], [760, 160], [640, 162]], '#3d7a52', '#1e4d33');
-  headland([[0, 170], [90, 124], [192, 148], [300, 154], [300, 184], [0, 194]], '#2f6647', '#173f2a');
-  // Layered dawn clouds: lit tops, orange-pink undersides, two rows.
-  for (let i = 0; i < 22; i++) {
-    const cx = 24 + grain(i, 81, 3) * 816, cy = 94 + grain(81, i, 5) * 52;
-    const cw = 36 + grain(i, 9, 13) * 58;
-    for (const [ox, oy, r] of [[-cw * .5, 5, cw * .34], [0, -3, cw * .44], [cw * .5, 5, cw * .32]]) {
-      ctx.fillStyle = 'rgba(255,150,90,.55)'; // shaded underside
-      ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy + 5, r, r * .4, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = i % 2 ? 'rgba(255,252,240,.92)' : 'rgba(255,232,195,.88)';
-      ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, r, r * .42, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255,210,140,.7)'; // dawn-lit rim
-      ctx.beginPath(); ctx.ellipse(cx + ox - r * .25, cy + oy - r * .22, r * .55, r * .2, -.2, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(230,140,70,.5)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, r, r * .42, 0, .15, 2.9); ctx.stroke();
-    }
-  }
-  ctx.strokeStyle = 'rgba(70,50,40,.85)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-  for (let i = 0; i < 13; i++) { // gulls
-    const gx = 60 + grain(i, 91, 3) * 730, gy = 98 + grain(91, i, 5) * 46;
-    ctx.beginPath(); ctx.moveTo(gx - 10, gy);
-    ctx.quadraticCurveTo(gx - 3, gy - 7, gx, gy);
-    ctx.quadraticCurveTo(gx + 3, gy - 7, gx + 10, gy); ctx.stroke();
-  }
-  for (const side of [0, 1]) { // fuller pine-dark side shores
-    ctx.fillStyle = side ? 'rgba(38,92,58,.55)' : 'rgba(30,80,50,.55)';
-    ctx.beginPath(); // shore mass behind the pines
-    if (side) { ctx.moveTo(864, 190); ctx.quadraticCurveTo(782, 330, 796, 668); ctx.lineTo(864, 668); }
-    else { ctx.moveTo(0, 190); ctx.quadraticCurveTo(82, 330, 68, 668); ctx.lineTo(0, 668); }
-    ctx.closePath(); ctx.fill();
-    for (let i = 0; i < 44; i++) {
-      const px = side ? 788 + grain(i, 101, 3) * 70 : 6 + grain(i, 101, 3) * 70;
-      const py = 205 + grain(101, i, 5) * 435;
-      const s = 13 + grain(i, 7, 13) * 18;
-      ctx.fillStyle = 'rgba(30,60,35,.55)';
-      ctx.beginPath(); ctx.ellipse(px + 3, py + s, s * .85, 5.5, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = i % 2 ? '#256b3e' : '#35854c';
-      ctx.beginPath();
-      ctx.moveTo(px, py - s * 1.85); ctx.lineTo(px - s * .8, py + s * .5);
-      ctx.lineTo(px + s * .8, py + s * .5); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,235,180,.5)';
-      ctx.beginPath();
-      ctx.moveTo(px, py - s * 1.85); ctx.lineTo(px - s * .8, py + s * .5);
-      ctx.lineTo(px, py + s * .5); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#5c3d1e'; ctx.fillRect(px - 2.5, py + s * .5, 5, 8);
-    }
-    for (let i = 0; i < 26; i++) { // rocks and grass on the shores
-      const px = side ? 792 + grain(i, 103, 3) * 66 : 8 + grain(i, 103, 3) * 66;
-      const py = 240 + grain(103, i, 5) * 410;
-      if (i % 2) {
-        ctx.fillStyle = 'rgba(110,95,80,.9)';
-        ctx.beginPath(); ctx.ellipse(px, py, 7 + grain(i, 7, 13) * 7, 4.5, .3, 0, 7); ctx.fill();
-        ctx.fillStyle = 'rgba(255,240,205,.55)';
-        ctx.beginPath(); ctx.ellipse(px - 3, py - 2, 5, 2.4, .3, 0, 7); ctx.fill();
-      } else {
-        ctx.strokeStyle = '#4d8f3a'; ctx.lineWidth = 2.4;
-        for (const lean of [-5, 0, 5]) {
-          ctx.beginPath(); ctx.moveTo(px, py);
-          ctx.quadraticCurveTo(px + lean * .5, py - 8, px + lean, py - 15);
-          ctx.stroke();
-        }
-      }
-    }
-  }
-  ctx.fillStyle = 'rgba(255,255,255,.9)'; // sea sparkle at the horizon
-  for (let i = 0; i < 90; i++) {
-    const sx = grain(i, 111, 3) * 856, sy = 140 + grain(111, i, 5) * 48;
-    ctx.fillRect(sx, sy, 5 + grain(i, 7, 13) * 10, 2.2);
-  }
-  // Stage plinth under the trapezoid: a dark cliff face so the
-  // shore reads as raised ground with a front edge.
-  const tl = proj(0, 0), tr = proj(GRID_W, 0), br = proj(GRID_W, GRID_H), bl = proj(0, GRID_H);
-  ctx.fillStyle = 'rgba(90,55,25,.4)';
-  ctx.beginPath(); ctx.moveTo(bl.x - 4, bl.y + 14); ctx.lineTo(br.x + 4, br.y + 14);
-  ctx.lineTo(br.x + 4, br.y); ctx.lineTo(bl.x - 4, bl.y); ctx.closePath(); ctx.fill();
   ctx.save();
-  ctx.shadowColor = 'rgba(60,40,0,.35)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 5;
+  ctx.shadowColor = 'rgba(60,40,0,.3)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
   ctx.fillStyle = '#8a5a2a';
-  ctx.beginPath();
-  ctx.moveTo(tl.x - 7, tl.y - 5); ctx.lineTo(tr.x + 7, tr.y - 5);
-  ctx.lineTo(br.x + 7, br.y + 7); ctx.lineTo(bl.x - 7, bl.y + 7);
-  ctx.closePath(); ctx.fill(); ctx.restore();
+  rr(ctx, BOARD.x - 6, BOARD.y - 6, GRID_W * BOARD.cell + 12, GRID_H * BOARD.cell + 12, 12);
+  ctx.fill(); ctx.restore();
   for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) drawTerrain(ctx, state, x, y);
-  // Board grain: dense deterministic flecks over the whole
-  // trapezoid, under highlights and units, far rows included.
-  for (let i = 0; i < 1100; i++) {
-    const gy3 = grain(i, 121, 3) * GRID_H;
-    const left = proj(0, gy3), right = proj(GRID_W, gy3);
-    const fx = left.x + grain(121, i, 5) * (right.x - left.x);
-    const fy = left.y + (grain(i, 9, 13) - .5) * 9;
-    ctx.fillStyle = i % 3 ? 'rgba(52,36,12,.20)' : 'rgba(255,250,230,.34)';
-    ctx.fillRect(fx, fy, 3.4, 2.2);
-  }
-  for (let i = 0; i < 130; i++) { // grass/foam strokes, denser near front
-    const gy4 = Math.pow(grain(i, 123, 3), .7) * GRID_H;
-    const left = proj(0, gy4), right = proj(GRID_W, gy4);
-    const fx = left.x + grain(123, i, 5) * (right.x - left.x);
-    ctx.strokeStyle = i % 2 ? 'rgba(46,110,40,.55)' : 'rgba(255,255,255,.6)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(fx, left.y + 4);
-    ctx.quadraticCurveTo(fx + 3, left.y - 3, fx + 7, left.y - 8); ctx.stroke();
-  }
 
   const active = activeUnit(state);
   // Move + range highlights for the acting hero.
@@ -787,20 +678,24 @@ function drawBoard(ctx, ui) {
     const from = ui.previewTile || { x: active.x, y: active.y };
     if (ui.phase === 'move') {
       for (const t of moveTiles(state, active)) {
-        tileQuad(ctx, t.x, t.y);
-        ctx.fillStyle = 'rgba(46,140,255,.45)'; ctx.fill();
-        ctx.strokeStyle = 'rgba(20,90,200,.9)'; ctx.lineWidth = 2.4; ctx.stroke();
-        const c = tileCenter(t.x, t.y);
+        const px = BOARD.x + t.x * BOARD.cell, py = BOARD.y + t.y * BOARD.cell;
+        ctx.fillStyle = 'rgba(30,120,255,.52)';
+        rr(ctx, px + 3, py + 3, BOARD.cell - 6, BOARD.cell - 6, 9); ctx.fill();
+        ctx.strokeStyle = 'rgba(15,80,190,.95)'; ctx.lineWidth = 3;
+        rr(ctx, px + 3, py + 3, BOARD.cell - 6, BOARD.cell - 6, 9); ctx.stroke();
         ctx.fillStyle = 'rgba(255,255,255,.95)';
-        ctx.beginPath(); ctx.arc(c.cx, c.cy, 5, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + 35, py + 35, 6, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(15,80,190,.9)'; ctx.lineWidth = 2.4; ctx.stroke();
       }
     }
     if (ui.phase === 'action' || ui.phase === 'target' ||
         (ui.phase === 'move' && ui.previewTile)) {
       for (const t of rangeTiles(state, active, from.x, from.y)) {
-        tileQuad(ctx, t.x, t.y);
-        ctx.fillStyle = 'rgba(232,69,44,.5)'; ctx.fill();
-        ctx.strokeStyle = 'rgba(160,30,20,.95)'; ctx.lineWidth = 3; ctx.stroke();
+        const px = BOARD.x + t.x * BOARD.cell, py = BOARD.y + t.y * BOARD.cell;
+        ctx.fillStyle = 'rgba(232,69,44,.56)';
+        rr(ctx, px + 3, py + 3, BOARD.cell - 6, BOARD.cell - 6, 9); ctx.fill();
+        ctx.strokeStyle = 'rgba(160,30,20,.95)'; ctx.lineWidth = 3;
+        rr(ctx, px + 3, py + 3, BOARD.cell - 6, BOARD.cell - 6, 9); ctx.stroke();
       }
     }
   }
@@ -809,172 +704,95 @@ function drawBoard(ctx, ui) {
   // next column carries its warning — all under the units, so no
   // text or arrow ever covers a figure.
   if (state.tideCol >= 0) {
-    // The wave wall: a towering translucent breaker rears
-    // over the drowned columns, crest curling east, foam at its lip
-    // and spray above — the hook as a poster subject, drawn under
-    // the units so figures stay uncovered and the grid reads through.
-    const frontTop = proj(state.tideCol + 1, 0), frontBot = proj(state.tideCol + 1, GRID_H);
-    const backTop = proj(0, 0), backBot = proj(0, GRID_H);
-    const wave = ctx.createLinearGradient(0, 96, 0, 658);
-    wave.addColorStop(0, 'rgba(80,200,235,.38)');
-    wave.addColorStop(.45, 'rgba(20,130,200,.5)');
-    wave.addColorStop(1, 'rgba(8,72,130,.62)');
-    ctx.fillStyle = wave;
-    ctx.beginPath();
-    ctx.moveTo(backBot.x - 6, backBot.y);
-    ctx.lineTo(backTop.x - 26, 216);
-    ctx.quadraticCurveTo(backTop.x - 6, 92, (backTop.x + frontTop.x) / 2 + 18, 100);
-    ctx.quadraticCurveTo(frontTop.x + 34, 108, frontTop.x + 62, 188);
-    ctx.quadraticCurveTo(frontTop.x + 76, 248, frontTop.x + 22, 306);
-    ctx.lineTo(frontBot.x + 12, frontBot.y);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(backTop.x - 22, 212);
-    ctx.quadraticCurveTo(backTop.x - 2, 94, (backTop.x + frontTop.x) / 2 + 20, 102);
-    ctx.quadraticCurveTo(frontTop.x + 38, 110, frontTop.x + 60, 186);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 4;
-    for (let i = 0; i < 9; i++) { // inner swell lines down the face
-      const wy = 215 + i * 52;
-      ctx.beginPath();
-      ctx.moveTo(backBot.x + 8 + i * 4, wy + 46);
-      ctx.quadraticCurveTo((backTop.x + frontTop.x) / 2, wy,
-        frontBot.x - 6, wy + 34);
-      ctx.stroke();
-    }
-    for (let i = 0; i < 60; i++) { // foam flecks through the wave body
-      const fx = backTop.x + grain(i, 73, 3) * (frontBot.x - backTop.x + 30);
-      const fy = 150 + grain(73, i, 5) * 470;
-      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.75)' : 'rgba(170,230,250,.8)';
-      ctx.beginPath(); ctx.ellipse(fx, fy, 5 + grain(i, 7, 13) * 8, 2.6, .25, 0, 7); ctx.fill();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,.95)'; // spray off the crest
-    for (let i = 0; i < 44; i++) {
-      const sx = backTop.x + grain(i, 71, 3) * (frontTop.x - backTop.x + 50);
-      const sy = 96 + grain(71, i, 5) * 92;
-      ctx.beginPath(); ctx.arc(sx, sy, 1.6 + grain(i, 7, 13) * 3.2, 0, 7); ctx.fill();
-    }
+    const ex = BOARD.x + (state.tideCol + 1) * BOARD.cell;
     for (const row of [0.5, 2.5, 4.5, 6.5]) {
-      const c = proj(state.tideCol + 1, row);
-      const s = 0.72 + row * 0.09; // chevrons grow toward the viewer
+      const cy = BOARD.y + row * BOARD.cell;
       for (let k = 0; k < 2; k++) {
-        const ax = c.x - 52 * s + k * 34 * s;
+        const ax = ex - 46 + k * 30;
         ctx.strokeStyle = k ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.55)';
-        ctx.lineWidth = 11 * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.moveTo(ax - 15 * s, c.y - 26 * s);
-        ctx.lineTo(ax + 15 * s, c.y); ctx.lineTo(ax - 15 * s, c.y + 26 * s);
+        ctx.moveTo(ax - 14, cy - 24); ctx.lineTo(ax + 14, cy); ctx.lineTo(ax - 14, cy + 24);
         ctx.stroke();
       }
     }
     if (state.tideCol >= 1) {
-      const mid = proj(state.tideCol + 0.5, GRID_H / 2);
       ctx.save();
-      ctx.translate(mid.x - 20, mid.y);
+      ctx.translate(BOARD.x + (state.tideCol + 0.5) * BOARD.cell - 18,
+        BOARD.y + GRID_H * BOARD.cell / 2);
       ctx.rotate(-Math.PI / 2);
-      ctx.shadowColor = 'rgba(10,60,100,.7)'; ctx.shadowBlur = 7;
-      text(ctx, '🌊 THE TIDE', 0, 0, 44, '#ffffff', 'center', 900);
+      ctx.shadowColor = 'rgba(10,60,100,.65)'; ctx.shadowBlur = 6;
+      text(ctx, '🌊 THE TIDE', 0, 0, 40, '#ffffff', 'center', 900);
       ctx.restore();
     }
-    const nq = tileQuad(ctx, state.tideCol + 1, 0);
-    const nx = (nq.a.x + nq.b.x) / 2;
-    ctx.fillStyle = 'rgba(16,84,128,.9)';
-    rr(ctx, nx - 30, nq.a.y + 34, 68, 30, 8); ctx.fill();
-    text(ctx, 'NEXT', nx + 4, nq.a.y + 50, 19, '#fff', 'center', 900);
+    const nx = BOARD.x + (state.tideCol + 1) * BOARD.cell;
+    ctx.fillStyle = 'rgba(16,84,128,.88)';
+    rr(ctx, nx + 2, BOARD.y + 4, BOARD.cell - 4, 30, 8); ctx.fill();
+    text(ctx, 'NEXT', nx + BOARD.cell / 2, BOARD.y + 20, 19, '#fff', 'center', 900);
+  }
+  // Cursor brackets under the units, so a bracket corner never
+  // strikes through an HP chip at a unit's feet.
+  if (ui.cursor) {
+    const px = BOARD.x + ui.cursor.x * BOARD.cell, py = BOARD.y + ui.cursor.y * BOARD.cell;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    for (const [ox, oy, dx, dy] of [[4, 4, 1, 1], [66, 4, -1, 1], [4, 66, 1, -1], [66, 66, -1, -1]]) {
+      ctx.beginPath(); ctx.moveTo(px + ox + dx * 14, py + oy);
+      ctx.lineTo(px + ox, py + oy); ctx.lineTo(px + ox, py + oy + dy * 14); ctx.stroke();
+    }
+  }
+  // Enemy intent arrows: each foe that means to hit a hero points
+  // at that hero, so the threat pills gain a victim. Dashed curves
+  // run under every figure and stop short of the target's tile
+  // centre, so no line or arrowhead ever crosses a unit.
+  for (const foe of state.units) {
+    if (foe.dead || foe.side !== 'foe' || foe.intent == null) continue;
+    const victim = state.units.find(u => u.id === foe.intent && !u.dead);
+    if (!victim) continue;
+    const a = tileCenter(foe.x, foe.y), b = tileCenter(victim.x, victim.y);
+    const dx = b.cx - a.cx, dy = b.cy - a.cy;
+    const len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+    const sx = a.cx + ux * 30, sy = a.cy + uy * 30;
+    const ex2 = b.cx - ux * 38, ey2 = b.cy - uy * 38;
+    const mx = (sx + ex2) / 2 - uy * 16, my = (sy + ey2) / 2 + ux * 16;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([8, 7]);
+    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(mx, my, ex2, ey2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(192,30,20,.88)'; ctx.lineWidth = 4.4;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(mx, my, ex2, ey2); ctx.stroke();
+    ctx.setLineDash([]);
+    // Arrowhead at the victim's tile edge, pointing along the curve.
+    const ang = Math.atan2(ey2 - my, ex2 - mx);
+    ctx.fillStyle = 'rgba(192,30,20,.9)';
+    ctx.beginPath();
+    ctx.moveTo(ex2 + Math.cos(ang) * 11, ey2 + Math.sin(ang) * 11);
+    ctx.lineTo(ex2 + Math.cos(ang + 2.55) * 12, ey2 + Math.sin(ang + 2.55) * 12);
+    ctx.lineTo(ex2 + Math.cos(ang - 2.55) * 12, ey2 + Math.sin(ang - 2.55) * 12);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.6; ctx.stroke();
   }
   // Units back-to-front so lower rows overlap naturally.
   const sorted = state.units.filter(u => !u.dead).slice().sort((a, b) => a.y - b.y);
   for (const u of sorted) {
     const { cx, cy } = tileCenter(u.x, u.y);
-    // Depth scale: rear wardens stand 1.08 tall so every rank
-    // reads, foreground poster-tall at ~1.6. Chips stay off-figure.
-    const depth = 1.08 + u.y * 0.074;
-    drawUnit(ctx, u, cx, cy - 2, depth, { active: active && u.id === active.id });
+    // Board units overfill their tile; chips stay off-figure.
+    drawUnit(ctx, u, cx, cy - 2, 1.34, { wide: 1.16, active: active && u.id === active.id });
   }
-  // Big-type moment: the forecast lands ON the board as a starburst
-  // badge beside the target, never over the figure, so the hit
-  // reads before any panel. Same exact number as the panel.
-  if (ui.forecast && ui.forecastTarget && !ui.forecastTarget.dead) {
-    const t = ui.forecastTarget, f = ui.forecast;
-    const tc = tileCenter(t.x, t.y);
-    const bx = Math.min(798, Math.max(96, tc.cx + 126));
-    const by = Math.max(140, tc.cy - 142);
-    ctx.save();
-    ctx.shadowColor = 'rgba(90,30,0,.45)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
-    ctx.beginPath();
-    for (let i = 0; i < 24; i++) {
-      const ang = i * Math.PI / 12, rad = i % 2 ? 35 : 49;
-      const px = bx + Math.cos(ang) * rad * 1.18, py = by + Math.sin(ang) * rad * .82;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fillStyle = f.kills ? '#2e9e4f' : '#e8452c'; ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 4; ctx.strokeStyle = '#fff8dc'; ctx.stroke();
-    ctx.restore();
-    text(ctx, '-' + f.dmg, bx, by - (f.kills ? 11 : 2), 46, '#ffffff', 'center', 900);
-    if (f.kills) text(ctx, '☠ KO!', bx, by + 24, 24, '#ffe94d', 'center', 900);
-    else text(ctx, 'DMG', bx, by + 27, 17, '#ffe9b8', 'center', 900);
-    // Target ring on the tile, under the figure's feet line.
-    tileQuad(ctx, t.x, t.y);
-    ctx.strokeStyle = f.kills ? '#2e9e4f' : '#e8452c'; ctx.lineWidth = 5;
-    ctx.lineJoin = 'round'; ctx.stroke();
-  }
-  // Cursor: the projected tile quad, bracketed in scene space.
-  if (ui.cursor) {
-    tileQuad(ctx, ui.cursor.x, ui.cursor.y);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
-    ctx.stroke();
-    tileQuad(ctx, ui.cursor.x, ui.cursor.y);
-    ctx.strokeStyle = 'rgba(232,169,61,.9)'; ctx.lineWidth = 1.8; ctx.stroke();
-  }
-  // Tide edge foam line follows the projected front.
+  // Tide edge foam line.
   if (state.tideCol >= 0) {
-    const ft = proj(state.tideCol + 1, 0), fb = proj(state.tideCol + 1, GRID_H);
-    ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 4.5; ctx.setLineDash([11, 8]);
-    ctx.beginPath(); ctx.moveTo(ft.x, ft.y); ctx.lineTo(fb.x, fb.y);
+    const ex = BOARD.x + (state.tideCol + 1) * BOARD.cell;
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 4; ctx.setLineDash([10, 7]);
+    ctx.beginPath(); ctx.moveTo(ex, BOARD.y); ctx.lineTo(ex, BOARD.y + GRID_H * BOARD.cell);
     ctx.stroke(); ctx.setLineDash([]);
-  }
-  // Foreground dune lip: dark grass-topped sand framing the bottom
-  // corners, nearest layer of the scene, clear of units and footer.
-  ctx.fillStyle = '#c98f3d';
-  ctx.beginPath(); ctx.moveTo(0, 668); ctx.quadraticCurveTo(90, 632, 215, 656);
-  ctx.quadraticCurveTo(300, 670, 380, 668); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(864, 668); ctx.quadraticCurveTo(790, 634, 690, 654);
-  ctx.quadraticCurveTo(610, 668, 540, 668); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#5e8f3e'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  for (let i = 0; i < 22; i++) {
-    const left = i < 11;
-    const gx = left ? 14 + i * 19 : 848 - (i - 11) * 19;
-    const gy = 662 - Math.sin(i * 1.7) * 7;
-    for (const lean of [-6, 0, 6]) {
-      ctx.beginPath(); ctx.moveTo(gx, gy);
-      ctx.quadraticCurveTo(gx + lean * .5, gy - 10, gx + lean, gy - 19);
-      ctx.stroke();
-    }
-  }
-  ctx.fillStyle = 'rgba(120,85,45,.85)'; // foreground rocks
-  for (const [rx, ry, s] of [[52, 660, 17], [812, 658, 20], [118, 666, 11]]) {
-    ctx.beginPath();
-    ctx.moveTo(rx - s, ry + 7); ctx.lineTo(rx - s * .35, ry - s * .7);
-    ctx.lineTo(rx + s * .55, ry - s * .45); ctx.lineTo(rx + s, ry + 7);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,240,205,.5)';
-    ctx.beginPath();
-    ctx.moveTo(rx - s, ry + 7); ctx.lineTo(rx - s * .35, ry - s * .7);
-    ctx.lineTo(rx + s * .05, ry + 7); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(120,85,45,.85)';
   }
 }
 
 function drawSidePanel(ctx, ui) {
   const state = ui.battle;
   panel(ctx, PANEL.x, PANEL.y, PANEL.w, PANEL.h);
-  text(ctx, 'TURN ORDER', PANEL.x + 16, PANEL.y + 22, 20, '#ffd94d');
+  text(ctx, 'TURN ORDER', PANEL.x + 16, PANEL.y + 22, 20, '#8a4d16');
   text(ctx, state.units.filter(u => !u.dead).length + ' units · fastest first →',
-    PANEL.x + PANEL.w - 16, PANEL.y + 22, 16, '#a8c8d8', 'right');
+    PANEL.x + PANEL.w - 16, PANEL.y + 22, 16, '#b07a3a', 'right');
   const order = turnOrder(state);
   const active = activeUnit(state);
   order.forEach((u, i) => {
@@ -986,7 +804,13 @@ function drawSidePanel(ctx, ui) {
     ctx.lineWidth = active && u.id === active.id ? 3 : 1.5; ctx.stroke();
     drawUnit(ctx, u, cx, cy - 7, .52, { noHp: true, active: active && u.id === active.id });
     text(ctx, u.spd, cx + 16, cy - 20, 12, u.side === 'hero' ? '#1d7034' : '#c22e18', 'center', 900);
-    text(ctx, u.name.slice(0, 4), cx, cy + 14, 15, '#7a4a1e', 'center', 900);
+    // Acted units are ticked and greyed: the queue reads as a queue,
+    // not twelve units all waiting. Labels are whole first names.
+    if (u.acted) text(ctx, '✓', cx - 15, cy - 20, 13, '#8a7a5a', 'center', 900);
+    const label = u.name.split(' ')[0];
+    const short = label.length > 5 ? label.slice(0, 4) : label;
+    text(ctx, short, cx, cy + 14, short.length > 4 ? 13 : 15,
+      u.acted ? '#a08c68' : '#7a4a1e', 'center', 900);
     // HP bar under every name: who is hurt reads without a click.
     const frac = Math.max(0, u.hp / u.maxHp);
     ctx.fillStyle = 'rgba(60,40,10,.35)'; rr(ctx, cx - 16, cy + 21, 32, 4, 2); ctx.fill();
@@ -1001,7 +825,7 @@ function drawSidePanel(ctx, ui) {
     ctx.fillStyle = focus.side === 'hero' ? '#fff3d6' : '#fde8e0';
     rr(ctx, PANEL.x + 14, cardY, PANEL.w - 28, 118, 12); ctx.fill();
     ctx.strokeStyle = focus.color; ctx.lineWidth = 3; ctx.stroke();
-    drawUnit(ctx, focus, PANEL.x + 54, cardY + 50, 1.05, { noHp: true });
+    drawUnit(ctx, focus, PANEL.x + 46, cardY + 50, 1.12, { wide: 1.16, noHp: true });
     text(ctx, focus.name + (focus.side === 'hero' ? ' · Lv' + focus.level : ''),
       PANEL.x + 112, cardY + 20, 26, '#5c2e0c');
     text(ctx, focus.className + ' — ✦ ' + skill.name,
@@ -1032,11 +856,13 @@ function drawSidePanel(ctx, ui) {
   const fcY = cardY + 126;
   if (ui.forecast && focus && ui.forecastTarget) {
     const f = ui.forecast, t = ui.forecastTarget;
-    ctx.fillStyle = '#3a2a18'; rr(ctx, PANEL.x + 14, fcY, PANEL.w - 28, 96, 12); ctx.fill();
+    ctx.fillStyle = '#3a2a18'; rr(ctx, PANEL.x + 14, fcY, PANEL.w - 28, 126, 12); ctx.fill();
     ctx.strokeStyle = f.kills ? '#7be382' : '#e8a93d'; ctx.lineWidth = 3;
-    rr(ctx, PANEL.x + 14, fcY, PANEL.w - 28, 96, 12); ctx.stroke();
+    rr(ctx, PANEL.x + 14, fcY, PANEL.w - 28, 126, 12); ctx.stroke();
     const pair = focus.name + '  →  ' + t.name;
-    text(ctx, pair, PANEL.x + 30, fcY + 17, pair.length > 20 ? 15 : 20, '#ffe9b8');
+    // Fit the whole pair left of the verdict pill; never clip a name.
+    text(ctx, pair, PANEL.x + 30, fcY + 17,
+      pair.length > 22 ? 13.5 : pair.length > 18 ? 16 : 20, '#ffe9b8');
     // Verdict pill: the call in one word, from the exact forecast.
     const verdict = f.dies ? ['☠ DANGER', '#e8452c'] :
       f.kills && !f.counter ? ['★ PERFECT', '#2e9e4f'] :
@@ -1046,9 +872,9 @@ function drawSidePanel(ctx, ui) {
     rr(ctx, PANEL.x + PANEL.w - 148, fcY + 5, 118, 25, 12); ctx.fill();
     text(ctx, verdict[0], PANEL.x + PANEL.w - 89, fcY + 18, 17, '#fff', 'center', 900);
     text(ctx, f.dmg + ' DMG' + (f.kills ? '  ☠ KO!' : ''), PANEL.x + 30, fcY + 44,
-      f.kills ? 36 : 40, f.kills ? '#7be382' : '#ffffff', 'left', 900);
+      f.kills ? 30 : 34, f.kills ? '#7be382' : '#ffffff', 'left', 900);
     const after = Math.max(0, t.hp - f.dmg);
-    text(ctx, t.hp + ' → ' + after + ' HP', PANEL.x + PANEL.w - 30, fcY + 44, 24,
+    text(ctx, t.hp + ' → ' + after + ' HP', PANEL.x + PANEL.w - 30, fcY + 44, 22,
       '#ffd9a0', 'right', 900);
     const barW = 196;
     ctx.fillStyle = 'rgba(255,255,255,.25)'; rr(ctx, PANEL.x + 30, fcY + 60, barW, 10, 5); ctx.fill();
@@ -1065,44 +891,79 @@ function drawSidePanel(ctx, ui) {
     text(ctx, '⛰ ' + tt.name + (tt.def ? ' DEF+' + tt.def : '') +
       (intentUnit ? '  ·  ⚔ intent → ' + intentUnit.name : '  ·  no intent'),
       PANEL.x + 30, fcY + 84, 16, '#ffe9b8');
+    // Breakdown: the exact arithmetic behind the headline number —
+    // effective ATK (terrain/skill modifiers folded in, shown as
+    // the signed remainder) against DEF plus terrain cover, and
+    // why the counter is what it is. No dice, nothing hidden.
+    const aegis = t.side === 'hero' && state.units.some(u => !u.dead &&
+      u.skill === 'aegis' && u.id !== t.id &&
+      Math.abs(u.x - t.x) + Math.abs(u.y - t.y) === 1) ? 4 : 0;
+    const guard = t.def + (tt.def || 0) + aegis;
+    const atkEff = f.dmg + guard, mod = atkEff - focus.atk;
+    text(ctx, '⚔ ATK ' + focus.atk + (mod ? (mod > 0 ? '+' : '') + mod : '') +
+      ' − DEF ' + t.def + (tt.def ? ' − cover ' + tt.def : '') +
+      (aegis ? ' − aegis ' + aegis : '') + ' = ' + f.dmg + ' DMG',
+      PANEL.x + 30, fcY + 103, 15.5, '#d9c9a8');
+    text(ctx, f.kills ? '↩ no counter — the target falls first' :
+      f.counter ? '↩ counter ' + f.counter + ' — ' +
+        (t.skill === 'riposte' ? 'full riposte, ' : 'half strength, ') +
+        focus.name.split(' ')[0] + ' ' + focus.hp + ' → ' +
+        Math.max(0, focus.hp - f.counter) + ' HP' :
+      '↩ no counter — outside its range',
+      PANEL.x + 30, fcY + 120, 15.5, '#d9c9a8');
   } else {
-    text(ctx, ui.hint || '', PANEL.x + 30, fcY + 24, 19, '#ffe9b8');
+    text(ctx, ui.hint || '', PANEL.x + 30, fcY + 24, 19, '#8a4d16');
     const foes = state.units.filter(u => u.side === 'foe' && !u.dead);
     text(ctx, '⚔ foes ' + foes.length + ' · intents shown ' +
       foes.filter(u => u.intent != null).length + ' · tide col ' + (state.tideCol + 1) + '/' + GRID_W,
-      PANEL.x + 30, fcY + 52, 16, '#a8c8d8');
+      PANEL.x + 30, fcY + 52, 16, '#8a4d16');
     text(ctx, 'blue = move · red = range · forecast is exact',
-      PANEL.x + 30, fcY + 76, 16, '#a8c8d8');
+      PANEL.x + 30, fcY + 76, 16, '#8a4d16');
+    // Every shown intent named, so the threat list reads in the
+    // panel too, not only as pills on the board.
+    const named = foes.filter(u => u.intent != null).map(u => {
+      const v = state.units.find(x => x.id === u.intent);
+      return u.name.split(' ')[0] + ' → ' + (v ? v.name.split(' ')[0] : '?');
+    });
+    text(ctx, named.length ? '⚔ ' + named.join(' · ') : '⚔ no foe has a target yet',
+      PANEL.x + 30, fcY + 100, 15.5, '#8a4d16');
   }
 
-  // Battle log: the last two beats in plain lines, like a story so far.
-  const logY = fcY + 102;
-  ctx.fillStyle = '#1d4256'; rr(ctx, PANEL.x + 14, logY, PANEL.w - 28, 30, 10); ctx.fill();
-  ctx.strokeStyle = 'rgba(232,169,61,.6)'; ctx.lineWidth = 1.5;
-  rr(ctx, PANEL.x + 14, logY, PANEL.w - 28, 30, 10); ctx.stroke();
-  state.log.slice(-2).forEach((l, i, arr) => {
-    const s = l.length > 36 ? l.slice(0, 36) + '…' : l;
-    text(ctx, (i === 0 ? 'LOG › ' : '› ') + s, PANEL.x + 28, logY + 9 + i * 14, 15,
-      i === arr.length - 1 ? '#ffe9b8' : '#a8c8d8');
+  // Battle log: the last three beats in plain lines, like a story so far.
+  const logY = fcY + 132;
+  ctx.fillStyle = '#fff3d6'; rr(ctx, PANEL.x + 14, logY, PANEL.w - 28, 44, 10); ctx.fill();
+  ctx.strokeStyle = '#d9b96a'; ctx.lineWidth = 1.5;
+  rr(ctx, PANEL.x + 14, logY, PANEL.w - 28, 44, 10); ctx.stroke();
+  state.log.slice(-3).forEach((l, i, arr) => {
+    // Whole lines, shrunk to fit: a log that trails off mid-word
+    // reads as a mock-up, not a game that is keeping score.
+    const s = (i === 0 ? 'LOG › ' : '› ') + l;
+    let size = 15;
+    ctx.font = '700 ' + size + 'px ' + FONT;
+    while (size > 11 && ctx.measureText(s).width > PANEL.w - 56) {
+      size -= .5;
+      ctx.font = '700 ' + size + 'px ' + FONT;
+    }
+    text(ctx, s, PANEL.x + 28, logY + 22 - (arr.length - 1) * 7 + i * 14, size,
+      i === arr.length - 1 ? '#7a4a1e' : '#b07a3a');
   });
 
   for (const b of BUTTONS) {
     const enabled = ui.buttonsEnabled && ui.buttonsEnabled[b.id];
-    ctx.fillStyle = enabled ? '#e8452c' : '#33505f';
+    ctx.fillStyle = enabled ? '#e8452c' : '#d8cbb2';
     if (b.id === 'skill' && enabled) ctx.fillStyle = '#1f9bb5';
     if ((b.id === 'wait' || b.id === 'undo') && enabled) ctx.fillStyle = '#8a5a2a';
     rr(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
     text(ctx, b.id === 'skill' && ui.skillLabel ? '✦ ' + ui.skillLabel : b.label,
-      b.x + b.w / 2, b.y + b.h / 2, 21, enabled ? '#fff' : '#8fb0c0', 'center');
+      b.x + b.w / 2, b.y + b.h / 2, 19, enabled ? '#fff' : '#a08c68', 'center');
   }
 }
 
 function drawFooter(ctx, ui) {
-  ctx.fillStyle = '#102a38'; ctx.fillRect(0, 668, 1280, 52);
-  ctx.fillStyle = '#e8a93d'; ctx.fillRect(0, 668, 1280, 3);
+  ctx.fillStyle = '#5c3a17'; ctx.fillRect(0, 668, 1280, 52);
   if (ui.screen === 'battle') {
-    // The causal chain in big type: the sea is the clock, the
-    // beacon is the goal.
+    // The causal chain in big type: the sea
+    // is the clock, the beacon is the goal.
     text(ctx, '🌊 TIDE FLOODS 1 COLUMN EVERY ROUND  →  OUTRUN IT · HOLD THE BEACON ★',
       640, 694, 28, '#ffe9b8', 'center', 900);
   } else {
@@ -1123,40 +984,21 @@ function drawCampaign(ctx, ui) {
   const camp = ui.campaign;
   // Sea-to-shore backdrop.
   const sea = ctx.createLinearGradient(0, 86, 700, 86);
-  sea.addColorStop(0, '#1468a8'); sea.addColorStop(.42, '#2e9bc4');
-  sea.addColorStop(.58, '#7fd4e8'); sea.addColorStop(.7, '#eebd5e');
-  sea.addColorStop(1, '#62b83e');
+  sea.addColorStop(0, '#146a9e'); sea.addColorStop(.42, '#2f9ec9');
+  sea.addColorStop(.62, '#e8b64e'); sea.addColorStop(1, '#4da637');
   ctx.fillStyle = sea; ctx.fillRect(0, 86, 760, 582);
-  // Same deep-scene language as the battle frame: low sun
-  // over the water, a curling breaker on the west horizon, and a
-  // foreground dune lip framing the coast from the viewer's side.
-  const csun = ctx.createRadialGradient(150, 150, 4, 150, 150, 110);
-  csun.addColorStop(0, 'rgba(255,246,200,.95)');
-  csun.addColorStop(.4, 'rgba(255,214,100,.55)');
-  csun.addColorStop(1, 'rgba(255,214,100,0)');
-  ctx.fillStyle = csun; ctx.beginPath(); ctx.arc(150, 150, 110, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(46,143,199,.5)';
-  ctx.beginPath(); ctx.moveTo(0, 668); ctx.lineTo(0, 330);
-  ctx.quadraticCurveTo(26, 220, 118, 206);
-  ctx.quadraticCurveTo(196, 196, 214, 268);
-  ctx.quadraticCurveTo(222, 316, 168, 340);
-  ctx.lineTo(150, 668); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(4, 326);
-  ctx.quadraticCurveTo(30, 222, 120, 208);
-  ctx.quadraticCurveTo(194, 198, 212, 266); ctx.stroke();
   ctx.lineCap = 'round';
   // Grain over the whole coast: deterministic flecks, dark and light.
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 420; i++) {
     const gx = grain(i, 21, 7) * 756, gy = 92 + grain(21, i, 11) * 570;
-    ctx.fillStyle = i % 3 ? 'rgba(50,38,16,.2)' : 'rgba(255,252,240,.38)';
+    ctx.fillStyle = i % 3 ? 'rgba(60,45,20,.14)' : 'rgba(255,252,240,.3)';
     ctx.beginPath(); ctx.arc(gx, gy, 1.2 + grain(i, 5, 17) * 2.2, 0, 7); ctx.fill();
   }
   // Swell lines on the sea.
   for (let i = 0; i < 30; i++) {
     const wy = 116 + i * 19, wx = 8 + grain(i, 3, 7) * 150;
-    ctx.strokeStyle = i % 2 ? 'rgba(255,255,255,.55)' : 'rgba(20,100,150,.4)';
-    ctx.lineWidth = 3.4;
+    ctx.strokeStyle = i % 2 ? 'rgba(255,255,255,.7)' : 'rgba(10,70,115,.55)';
+    ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(wx, wy);
     ctx.quadraticCurveTo(wx + 36, wy - 9, wx + 72, wy);
     ctx.quadraticCurveTo(wx + 108, wy + 9, wx + 144, wy); ctx.stroke();
@@ -1170,14 +1012,14 @@ function drawCampaign(ctx, ui) {
     ctx.beginPath(); ctx.arc(fx - 24, fy + 8, 10, .3, 2.8); ctx.stroke();
   }
   // Dune ripples + meadow contour lines on land.
-  ctx.strokeStyle = 'rgba(190,145,75,.6)'; ctx.lineWidth = 2.8;
+  ctx.strokeStyle = 'rgba(160,105,35,.75)'; ctx.lineWidth = 3.4;
   for (let i = 0; i < 18; i++) {
     const dy = 132 + i * 31;
     ctx.beginPath(); ctx.moveTo(420, dy);
     ctx.quadraticCurveTo(520, dy - 13, 615, dy);
     ctx.quadraticCurveTo(680, dy + 10, 752, dy); ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(60,130,60,.45)'; ctx.lineWidth = 2.4;
+  ctx.strokeStyle = 'rgba(35,105,35,.6)'; ctx.lineWidth = 3;
   for (let i = 0; i < 12; i++) {
     const cy = 150 + i * 44;
     ctx.beginPath(); ctx.moveTo(540, cy);
@@ -1321,24 +1163,10 @@ function drawCampaign(ctx, ui) {
       text(ctx, '▶ YOU ARE HERE', n.x, n.y - r - 34, 17, '#fff', 'center', 900);
     }
   }
-  // Foreground dune lip along the map's near edge.
-  ctx.fillStyle = '#c98f3d';
-  ctx.beginPath(); ctx.moveTo(0, 668); ctx.quadraticCurveTo(180, 634, 380, 656);
-  ctx.quadraticCurveTo(580, 672, 760, 660); ctx.lineTo(760, 668);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#5e8f3e'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  for (let i = 0; i < 20; i++) {
-    const gx = 24 + i * 37, gy = 664 - Math.sin(i * 1.9) * 6;
-    for (const lean of [-6, 0, 6]) {
-      ctx.beginPath(); ctx.moveTo(gx, gy);
-      ctx.quadraticCurveTo(gx + lean * .5, gy - 10, gx + lean, gy - 18);
-      ctx.stroke();
-    }
-  }
   // Roster panel.
   panel(ctx, 776, 98, 488, 560);
-  text(ctx, 'YOUR WARDENS', 796, 126, 24, '#ffd94d');
-  text(ctx, 'levels carry between chapters', 1244, 126, 17, '#a8c8d8', 'right');
+  text(ctx, 'YOUR WARDENS', 796, 126, 24, '#7a3b12');
+  text(ctx, 'levels carry between chapters', 1244, 126, 17, '#b07a3a', 'right');
   HEROES.forEach((h, i) => {
     const y = 152 + i * 72;
     const fake = { ...h, name: h.hero, className: h.name, side: 'hero', hp: h.hp,
@@ -1348,24 +1176,30 @@ function drawCampaign(ctx, ui) {
     ctx.strokeStyle = h.dark; ctx.lineWidth = 2.4;
     rr(ctx, 792, y, 456, 64, 10); ctx.stroke();
     ctx.fillStyle = h.color; rr(ctx, 792, y, 10, 64, 5); ctx.fill();
-    drawUnit(ctx, fake, 832, y + 32, 1.05, { noHp: true });
+    drawUnit(ctx, fake, 824, y + 32, 1.05, { wide: 1.16, noHp: true });
     text(ctx, h.hero + ' · ' + h.name, 886, y + 17, 22, '#5c2e0c');
     ctx.fillStyle = '#e8a93d'; rr(ctx, 1172, y + 5, 64, 24, 12); ctx.fill();
     text(ctx, 'Lv' + (camp.levels[h.id] || 1), 1204, y + 18, 17, '#fff', 'center', 900);
-    text(ctx, SKILLS.find(s => s.id === h.skill).name + ' — ' +
-      SKILLS.find(s => s.id === h.skill).text, 886, y + 39, 14, '#8a4d16');
+    const skillLine = SKILLS.find(s => s.id === h.skill).name + ' — ' +
+      SKILLS.find(s => s.id === h.skill).text;
+    // Long skill lines shrink to fit the card — never clipped.
+    text(ctx, skillLine, 886, y + 39, skillLine.length > 46 ? 13.5 : 15.5, '#7a3b12');
     // HP bar + one-line stats under the skill.
     ctx.fillStyle = '#e8dcc0'; rr(ctx, 886, y + 50, 150, 9, 4); ctx.fill();
     ctx.fillStyle = '#3f9e4d'; rr(ctx, 886, y + 50, 150, 9, 4); ctx.fill();
-    text(ctx, 'HP' + h.hp + ' ATK' + h.atk + ' DEF' + h.def +
+    // Level-scaled stats, the same growth the engine applies in
+    // battle, so the roster never promises different numbers.
+    const grow = (camp.levels[h.id] || 1) - 1;
+    text(ctx, 'HP' + (h.hp + grow * 3) + ' ATK' + (h.atk + grow) +
+      ' DEF' + (h.def + Math.floor(grow / 2)) +
       ' MV' + h.move + ' R' + h.rng[0] + '–' + h.rng[1],
-      1044, y + 55, 14, '#7a5a30');
+      1032, y + 55, 15, '#6b4a20');
   });
   const sel = CHAPTERS[camp.selected];
-  text(ctx, 'Chapter ' + (camp.selected + 1) + ': ' + sel.name, 796, 592, 23, '#fff3d6');
-  text(ctx, '★ ' + sel.goal + '  ·  ' + sel.foes.length + ' foes', 796, 620, 18, '#ffd94d', 'left', 900);
+  text(ctx, 'Chapter ' + (camp.selected + 1) + ': ' + sel.name, 796, 592, 23, '#7a3b12');
+  text(ctx, '★ ' + sel.goal + '  ·  ' + sel.foes.length + ' foes', 796, 620, 18, '#c47b12', 'left', 900);
   text(ctx, '🌊 tide from col ' + (sel.tideStart + 1) + ' — outrun it',
-    796, 646, 17, '#7fd4e8', 'left', 900);
+    796, 646, 17, '#22739f', 'left', 900);
   ctx.fillStyle = '#e8452c'; rr(ctx, 1052, 588, 196, 52, 12); ctx.fill();
   text(ctx, '▶ TO BATTLE', 1150, 614, 23, '#fff', 'center');
   ui.campaignNodes = nodes;
@@ -1390,7 +1224,7 @@ function drawOverlay(ctx, ui) {
   if (ui.help) {
     ctx.fillStyle = 'rgba(30,20,40,.55)'; ctx.fillRect(0, 86, 1280, 582);
     panel(ctx, 290, 150, 700, 430);
-    text(ctx, 'HOW TO HOLD THE SHORE', 640, 192, 34, '#ffd94d', 'center');
+    text(ctx, 'HOW TO HOLD THE SHORE', 640, 192, 34, '#7a3b12', 'center');
     const lines = [
       'Units act in TURN ORDER, fastest first — gold chip acts now.',
       'Click a BLUE tile to move, then ATTACK a foe in the RED range.',
@@ -1402,7 +1236,7 @@ function drawOverlay(ctx, ui) {
       'Rout, seize the beacon, survive, or kill the boss — every map ends.',
       'Keys: arrows/WASD cursor · ENTER confirm · SPACE wait · U undo · C campaign',
     ];
-    lines.forEach((l, i) => text(ctx, l, 640, 240 + i * 36, 21, '#fff3d6', 'center'));
+    lines.forEach((l, i) => text(ctx, l, 640, 240 + i * 36, 21, '#5c2e0c', 'center'));
   }
 }
 
