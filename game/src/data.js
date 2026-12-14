@@ -1,5 +1,5 @@
 // ROLE: every number the game runs on — 6 hero classes, 8 enemy kinds,
-// 18 named skills, 8 terrains and a 12-chapter campaign whose maps are
+// 18 named skills, 9 terrains and a 12-chapter campaign whose maps are
 // written out tile by tile. COUNTS is recounted from these tables and
 // printed in the title bar, so the numbers on screen are always true.
 

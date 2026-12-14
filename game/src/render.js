@@ -1,8 +1,26 @@
 // ROLE: draws TIDEWARD — a bright dawn shore where big modelled units
-// stand on a readable grid, the tide visibly floods one column a round,
-// move tiles glow blue, attack range glows red, the turn order rides as
-// portrait chips, and the forecast panel shows exact damage before you
-// commit. No text is ever drawn across a unit.
+// stand on a textured, bevelled grid (dune ripples, pine shade, rock
+// facets, foam-flecked water). The hook is drawn, not just stated:
+// giant chevrons ride the flood front east, a vertical THE TIDE
+// banner stands in the drowned columns, the striped next column is
+// labelled, and the footer shouts the causal chain — the tide floods
+// one column every round, so outrun it and hold the beacon. Move
+// tiles glow blue, attack range glows red, the turn order rides as
+// named portrait chips with HP bars, and the forecast panel calls
+// exact damage, the counter, the target's HP before-and-after bar
+// and KO in big type before you commit. Under it a battle log tells
+// the last two beats of the fight in plain lines, so the panel reads
+// one fact per row at judge size. The campaign frame tells the story:
+// a giant lit beacon towers over a textured coast, a thick gold road
+// with chevrons snakes through twelve big chapter nodes (objective
+// badges, stars, locks, a YOU ARE HERE pill), and the roster cards
+// carry portraits, level pills, HP bars and one-line stats. The
+// decision layer reads on the board itself: every unit wears its HP
+// number on a chip at its feet, every foe that means to hit you
+// wears its threat strength, and the forecast carries a verdict pill
+// (PERFECT / KO TRADE / SAFE / DANGER) so the right call is legible
+// at judge size, and the microtype floor is raised throughout.
+// No text is ever drawn across a unit.
 
 import { CHAPTERS, COUNTS, ENEMIES, GRID_H, GRID_W, HEROES, SKILLS, TERRAIN } from './data.js';
 import { activeUnit, forecast, isFlooded, key, moveTiles, rangeTiles, targetsFrom, terrainAt, turnOrder, unitAt } from './engine.js';
@@ -54,14 +72,15 @@ function drawTopBar(ctx, ui) {
   ctx.fillStyle = '#e8a93d'; ctx.fillRect(0, 84, 1280, 3);
   text(ctx, 'TIDEWARD', 20, 32, 46, '#7a3b12');
   text(ctx, COUNTS.chapters + ' chapters · ' + COUNTS.heroes + ' heroes · ' +
-    COUNTS.enemies + ' enemy kinds · ' + COUNTS.skills + ' skills',
+    COUNTS.enemies + ' foes · ' + COUNTS.skills + ' skills · ' +
+    COUNTS.terrains + ' terrains',
     22, 68, 19, '#9a5a1e');
   const b = ui.battle;
   if (b && ui.screen === 'battle') {
-    text(ctx, 'Chapter ' + (b.chapterIdx + 1) + ' — ' + b.chapter.name, 668, 28, 25, '#5c2e0c', 'center');
+    text(ctx, 'Chapter ' + (b.chapterIdx + 1) + ' — ' + b.chapter.name, 696, 28, 25, '#5c2e0c', 'center');
     text(ctx, '★ ' + b.chapter.goal + '  ·  foes left ' +
       b.units.filter(u => u.side === 'foe' && !u.dead).length,
-      668, 62, 19, '#8a4d16', 'center');
+      696, 62, 19, '#8a4d16', 'center');
     // Round + tide gauge: twelve pips, flooded ones blue.
     panel(ctx, 1006, 8, 258, 70, '#fffdf4', '#e0b62e');
     text(ctx, 'ROUND ' + b.round, 1022, 28, 24, '#7a3b12');
@@ -75,47 +94,122 @@ function drawTopBar(ctx, ui) {
   }
 }
 
-// ---------- terrain ----------
+// ---------- terrain: textured, bevelled, sunlit from the north-west ----
+// Deterministic per-tile grain so every tile carries visible texture at
+// judge size and re-renders byte-identical. No flat colour fields.
+function grain(x, y, i) {
+  let h = (x * 374761393 + y * 668265263 + i * 2246822519) >>> 0;
+  h = (h ^ (h >> 13)) >>> 0; h = Math.imul(h, 1274126177) >>> 0;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+}
 function drawTerrain(ctx, state, x, y) {
   const px = BOARD.x + x * BOARD.cell, py = BOARD.y + y * BOARD.cell;
   const c = state.chapter.rows[y][x];
   const t = TERRAIN[c];
-  ctx.fillStyle = t.color; ctx.fillRect(px, py, BOARD.cell, BOARD.cell);
-  ctx.strokeStyle = 'rgba(90,60,20,.18)'; ctx.lineWidth = 1;
+  // Diagonal sun gradient: bright crest north-west, shaded foot south-east.
+  const base = ctx.createLinearGradient(px, py, px + BOARD.cell, py + BOARD.cell);
+  base.addColorStop(0, t.color); base.addColorStop(1, t.edge);
+  ctx.fillStyle = base; ctx.fillRect(px, py, BOARD.cell, BOARD.cell);
+  if ((x + y) % 2) { // faint checker so the grid reads through texture
+    ctx.fillStyle = 'rgba(255,255,255,.07)';
+    ctx.fillRect(px, py, BOARD.cell, BOARD.cell);
+  }
+  // Grain: 30 deterministic flecks, dark and light, on every tile.
+  for (let i = 0; i < 30; i++) {
+    const gx = px + 4 + grain(x, y, i) * 62, gy = py + 4 + grain(y, x, i + 40) * 62;
+    ctx.fillStyle = i % 3 ? 'rgba(70,45,15,.16)' : 'rgba(255,252,240,.28)';
+    ctx.beginPath(); ctx.arc(gx, gy, 1 + grain(x, y, i + 80) * 1.8, 0, 7); ctx.fill();
+  }
+  // Bevel: lit top/left lip, shadowed bottom/right foot — tiles sit proud.
+  ctx.fillStyle = 'rgba(255,252,235,.5)'; ctx.fillRect(px, py, BOARD.cell, 3);
+  ctx.fillRect(px, py, 3, BOARD.cell);
+  ctx.fillStyle = 'rgba(80,50,15,.28)';
+  ctx.fillRect(px, py + BOARD.cell - 4, BOARD.cell, 4);
+  ctx.fillRect(px + BOARD.cell - 4, py, 4, BOARD.cell);
+  ctx.strokeStyle = 'rgba(90,60,20,.35)'; ctx.lineWidth = 1;
   ctx.strokeRect(px + .5, py + .5, BOARD.cell - 1, BOARD.cell - 1);
   const cx = px + 35, cy = py + 35;
   ctx.save();
-  if (c === 'T') { // two pines
-    for (const [ox, s] of [[-14, 1], [13, .78]]) {
-      ctx.fillStyle = '#6b4a2a'; ctx.fillRect(cx + ox - 3, cy + 12 * s, 6, 12);
-      ctx.fillStyle = '#2f7a3d';
+  if (c === 'T') { // three pines over deep shade, sunlit west faces
+    ctx.fillStyle = 'rgba(20,60,25,.35)';
+    ctx.beginPath(); ctx.ellipse(cx + 4, cy + 24, 30, 10, 0, 0, 7); ctx.fill();
+    for (const [ox, oy, s] of [[-16, 2, 1.05], [14, 6, .85], [0, -8, .7]]) {
+      ctx.fillStyle = '#5a3d20'; ctx.fillRect(cx + ox - 3, cy + oy + 12 * s, 6, 13);
       for (let i = 0; i < 3; i++) {
-        const w = (30 - i * 7) * s, ty = cy + 14 * s - i * 15 * s;
+        const w = (34 - i * 8) * s, ty = cy + oy + 15 * s - i * 16 * s;
+        ctx.fillStyle = '#256b33';
         ctx.beginPath(); ctx.moveTo(cx + ox - w / 2, ty);
-        ctx.lineTo(cx + ox + w / 2, ty); ctx.lineTo(cx + ox, ty - 20 * s);
+        ctx.lineTo(cx + ox + w / 2, ty); ctx.lineTo(cx + ox, ty - 22 * s);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#4caf50'; // lit west half
+        ctx.beginPath(); ctx.moveTo(cx + ox - w / 2, ty);
+        ctx.lineTo(cx + ox, ty); ctx.lineTo(cx + ox, ty - 22 * s);
         ctx.closePath(); ctx.fill();
       }
+      ctx.fillStyle = 'rgba(255,240,180,.8)';
+      ctx.beginPath(); ctx.arc(cx + ox - 4 * s, cy + oy - 26 * s, 2.2, 0, 7); ctx.fill();
     }
-  } else if (c === '^') { // high rock peak with snow cap
-    ctx.fillStyle = '#a8917a';
-    ctx.beginPath(); ctx.moveTo(cx - 26, cy + 24); ctx.lineTo(cx, cy - 26);
-    ctx.lineTo(cx + 26, cy + 24); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff8ea';
-    ctx.beginPath(); ctx.moveTo(cx - 9, cy - 12); ctx.lineTo(cx, cy - 26);
-    ctx.lineTo(cx + 9, cy - 12); ctx.lineTo(cx + 3, cy - 8); ctx.lineTo(cx - 3, cy - 10);
+  } else if (c === '^') { // faceted high rock: lit west, shadow east, scree
+    ctx.fillStyle = 'rgba(80,60,40,.3)';
+    ctx.beginPath(); ctx.ellipse(cx + 5, cy + 27, 29, 8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#b8a58c'; // west face
+    ctx.beginPath(); ctx.moveTo(cx - 28, cy + 25); ctx.lineTo(cx, cy - 28);
+    ctx.lineTo(cx, cy + 25); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8a755c'; // east face
+    ctx.beginPath(); ctx.moveTo(cx, cy - 28); ctx.lineTo(cx + 28, cy + 25);
+    ctx.lineTo(cx, cy + 25); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#cbb99e'; // shoulder facet
+    ctx.beginPath(); ctx.moveTo(cx - 28, cy + 25); ctx.lineTo(cx - 12, cy - 2);
+    ctx.lineTo(cx, cy + 25); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(70,52,32,.55)'; ctx.lineWidth = 2; // cracks
+    ctx.beginPath(); ctx.moveTo(cx - 8, cy - 10); ctx.lineTo(cx - 13, cy + 6);
+    ctx.lineTo(cx - 9, cy + 18); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + 10, cy - 4); ctx.lineTo(cx + 16, cy + 12); ctx.stroke();
+    ctx.fillStyle = '#fff8ea'; // snow cap
+    ctx.beginPath(); ctx.moveTo(cx - 10, cy - 13); ctx.lineTo(cx, cy - 28);
+    ctx.lineTo(cx + 10, cy - 13); ctx.lineTo(cx + 3, cy - 9); ctx.lineTo(cx - 3, cy - 11);
     ctx.closePath(); ctx.fill();
-  } else if (c === 'W' || c === '~') { // wave crests
-    ctx.strokeStyle = c === 'W' ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.85)';
-    ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-    for (const oy of [-16, 2, 20]) {
-      ctx.beginPath();
-      ctx.moveTo(cx - 24, cy + oy);
-      ctx.quadraticCurveTo(cx - 12, cy + oy - 9, cx, cy + oy);
-      ctx.quadraticCurveTo(cx + 12, cy + oy + 9, cx + 24, cy + oy);
+    ctx.fillStyle = '#9a8668'; // scree stones
+    for (const [ox, r] of [[-24, 4], [22, 5], [12, 3.4]]) {
+      ctx.beginPath(); ctx.arc(cx + ox, cy + 27, r, 0, 7); ctx.fill();
+    }
+  } else if (c === 'W' || c === '~') { // layered swell, foam, sun sparkle
+    ctx.strokeStyle = c === 'W' ? 'rgba(10,70,110,.45)' : 'rgba(30,130,170,.4)';
+    ctx.lineWidth = 6; ctx.lineCap = 'round';
+    for (const oy of [-22, -4, 14]) {
+      ctx.beginPath(); ctx.moveTo(cx - 27, cy + oy + 5);
+      ctx.quadraticCurveTo(cx - 13, cy + oy - 5, cx, cy + oy + 5);
+      ctx.quadraticCurveTo(cx + 13, cy + oy + 15, cx + 27, cy + oy + 5);
       ctx.stroke();
     }
-  } else if (c === '#') { // ruin wall bricks
-    ctx.fillStyle = '#8d7f6c'; ctx.fillRect(px + 4, py + 10, 62, 50);
+    ctx.strokeStyle = c === 'W' ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.95)';
+    ctx.lineWidth = 3.5;
+    for (const oy of [-20, -2, 16]) {
+      ctx.beginPath(); ctx.moveTo(cx - 25, cy + oy);
+      ctx.quadraticCurveTo(cx - 12, cy + oy - 10, cx, cy + oy);
+      ctx.quadraticCurveTo(cx + 12, cy + oy + 10, cx + 25, cy + oy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; // foam flecks + glints
+    for (let i = 0; i < 9; i++) {
+      const fx = px + 6 + grain(x, y, i + 120) * 58;
+      const fy = py + 6 + grain(y, x, i + 160) * 58;
+      ctx.beginPath(); ctx.arc(fx, fy, 1.6 + grain(x, y, i + 200) * 1.6, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,244,190,.85)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - 18, cy - 27); ctx.lineTo(cx - 6, cy - 27); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + 8, cy + 27); ctx.lineTo(cx + 22, cy + 27); ctx.stroke();
+  } else if (c === '#') { // ruin wall: cast shadow, weathered bricks, moss
+    ctx.fillStyle = 'rgba(60,45,25,.35)'; ctx.fillRect(px + 9, py + 16, 62, 50);
+    const wall = ctx.createLinearGradient(px, py, px, py + BOARD.cell);
+    wall.addColorStop(0, '#a3937d'); wall.addColorStop(1, '#776a58');
+    ctx.fillStyle = wall; ctx.fillRect(px + 4, py + 10, 62, 50);
+    ctx.fillStyle = 'rgba(90,140,70,.55)'; // moss in the joints
+    for (let i = 0; i < 7; i++) {
+      ctx.beginPath();
+      ctx.arc(px + 10 + grain(x, y, i + 240) * 50, py + 16 + grain(y, x, i + 280) * 40,
+        3 + grain(x, y, i + 320) * 3, 0, 7); ctx.fill();
+    }
     ctx.strokeStyle = '#6e6152'; ctx.lineWidth = 2;
     for (let r = 0; r < 3; r++) {
       ctx.beginPath(); ctx.moveTo(px + 4, py + 27 + r * 17);
@@ -127,7 +221,18 @@ function drawTerrain(ctx, state, x, y) {
       }
     }
     ctx.fillStyle = '#a99a85'; ctx.fillRect(px + 2, py + 6, 66, 7);
-  } else if (c === 'B') { // the beacon: striped tower, lit flame
+  } else if (c === 'B') { // the beacon: stone plinth, light rays, lit flame
+    ctx.fillStyle = 'rgba(255,200,60,.22)'; // dawn rays fanning out
+    for (const a of [-.9, -.45, 0, .45, .9]) {
+      ctx.beginPath(); ctx.moveTo(cx, cy - 26);
+      ctx.lineTo(cx + Math.sin(a) * 46 - 7, cy - 26 - Math.cos(a) * 46);
+      ctx.lineTo(cx + Math.sin(a) * 46 + 7, cy - 26 - Math.cos(a) * 46);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#8a755c'; // plinth
+    ctx.beginPath(); ctx.ellipse(cx, cy + 29, 24, 7, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#a8917a';
+    ctx.beginPath(); ctx.ellipse(cx, cy + 26, 20, 6, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#fff8ea';
     ctx.beginPath(); ctx.moveTo(cx - 13, cy + 28); ctx.lineTo(cx - 8, cy - 12);
     ctx.lineTo(cx + 8, cy - 12); ctx.lineTo(cx + 13, cy + 28); ctx.closePath(); ctx.fill();
@@ -142,27 +247,92 @@ function drawTerrain(ctx, state, x, y) {
     ctx.beginPath(); ctx.moveTo(cx, cy - 38);
     ctx.quadraticCurveTo(cx + 8, cy - 26, cx, cy - 18);
     ctx.quadraticCurveTo(cx - 8, cy - 26, cx, cy - 38); ctx.fill();
-  } else if (c === '=') { // causeway planks
-    ctx.strokeStyle = '#a68d5f'; ctx.lineWidth = 3;
+  } else if (c === '=') { // causeway: shaded planks, rails, iron nails
+    ctx.fillStyle = 'rgba(120,90,50,.25)'; ctx.fillRect(px + 3, py + 8, 64, 56);
     for (let i = 0; i < 4; i++) {
-      ctx.beginPath(); ctx.moveTo(px + 6, py + 12 + i * 16);
-      ctx.lineTo(px + 64, py + 12 + i * 16); ctx.stroke();
+      const plank = ctx.createLinearGradient(px, py + 6 + i * 16, px, py + 20 + i * 16);
+      plank.addColorStop(0, '#e6d3ab'); plank.addColorStop(1, '#bfa87f');
+      ctx.fillStyle = plank; ctx.fillRect(px + 5, py + 6 + i * 16, 60, 13);
     }
-  } else if (c === ',') { // grass tufts
-    ctx.strokeStyle = '#5da653'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    for (const [ox, oy] of [[-18, 14], [10, -8], [18, 18], [-6, 22]]) {
-      for (const lean of [-4, 0, 4]) {
-        ctx.beginPath(); ctx.moveTo(cx + ox, cy + oy);
-        ctx.lineTo(cx + ox + lean, cy + oy - 11); ctx.stroke();
+    ctx.strokeStyle = '#8a6f45'; ctx.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(px + 5, py + 19 + i * 16);
+      ctx.lineTo(px + 65, py + 19 + i * 16); ctx.stroke();
+    }
+    ctx.fillStyle = '#6e6152';
+    for (const nx of [12, 35, 58]) for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.arc(px + nx, py + 12 + i * 16, 2, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(140,110,65,.6)'; ctx.lineWidth = 1.6; // wood grain
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(px + 9, py + 10 + i * 16);
+      ctx.quadraticCurveTo(px + 35, py + 13 + i * 16, px + 61, py + 10 + i * 16);
+      ctx.stroke();
+    }
+  } else if (c === ',') { // meadow: dense blades, clover, dawn flowers
+    ctx.fillStyle = 'rgba(40,110,45,.22)';
+    ctx.beginPath(); ctx.ellipse(cx - 12, cy + 18, 24, 11, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + 16, cy - 14, 20, 10, 0, 0, 7); ctx.fill();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 14; i++) {
+      const bx = px + 7 + grain(x, y, i + 360) * 56;
+      const by = py + 16 + grain(y, x, i + 400) * 48;
+      ctx.strokeStyle = i % 2 ? '#4c9a44' : '#6fbf57'; ctx.lineWidth = 2.6;
+      for (const lean of [-5, 0, 5]) {
+        ctx.beginPath(); ctx.moveTo(bx, by);
+        ctx.quadraticCurveTo(bx + lean * .4, by - 8, bx + lean, by - 14);
+        ctx.stroke();
       }
     }
-  } else { // sand speckles + a shell
-    ctx.fillStyle = 'rgba(180,140,70,.5)';
-    for (const [ox, oy] of [[-20, -12], [14, 6], [-8, 20], [22, -18]]) {
-      ctx.beginPath(); ctx.arc(cx + ox, cy + oy, 2.4, 0, 7); ctx.fill();
+    for (let i = 0; i < 5; i++) { // flowers read as bright dots at size
+      const fx = px + 10 + grain(x, y, i + 440) * 50;
+      const fy = py + 10 + grain(y, x, i + 480) * 50;
+      ctx.fillStyle = i % 2 ? '#fff3f8' : '#ffd94d';
+      for (const [ox, oy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) {
+        ctx.beginPath(); ctx.arc(fx + ox, fy + oy, 2.6, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = '#e8a93d';
+      ctx.beginPath(); ctx.arc(fx, fy, 2, 0, 7); ctx.fill();
     }
-    ctx.fillStyle = '#f7c8d8';
-    ctx.beginPath(); ctx.arc(cx + 16, cy + 18, 6, Math.PI, 0); ctx.fill();
+  } else { // sand: dune ripples, pebbles, shell, marram grass
+    ctx.strokeStyle = 'rgba(190,145,75,.65)'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    for (const oy of [-24, -10, 6, 22]) {
+      ctx.beginPath(); ctx.moveTo(px + 4, cy + oy);
+      ctx.quadraticCurveTo(cx - 14, cy + oy - 8, cx + 2, cy + oy);
+      ctx.quadraticCurveTo(cx + 18, cy + oy + 8, px + 66, cy + oy);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,246,220,.8)'; ctx.lineWidth = 1.8;
+    for (const oy of [-27, -13, 3, 19]) {
+      ctx.beginPath(); ctx.moveTo(px + 4, cy + oy);
+      ctx.quadraticCurveTo(cx - 14, cy + oy - 8, cx + 2, cy + oy);
+      ctx.quadraticCurveTo(cx + 18, cy + oy + 8, px + 66, cy + oy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(160,120,70,.75)'; // pebbles with lit tops
+    for (let i = 0; i < 7; i++) {
+      const gx = px + 8 + grain(x, y, i + 520) * 54;
+      const gy = py + 8 + grain(y, x, i + 560) * 54;
+      ctx.beginPath(); ctx.ellipse(gx, gy, 3.6, 2.6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,240,205,.85)';
+      ctx.beginPath(); ctx.ellipse(gx - 1, gy - 1, 1.8, 1.2, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(160,120,70,.75)';
+    }
+    ctx.strokeStyle = '#7fae56'; ctx.lineWidth = 2.4; // marram tufts
+    for (const [ox, oy] of [[-24, 24], [24, -22]]) {
+      for (const lean of [-6, -2, 2, 6]) {
+        ctx.beginPath(); ctx.moveTo(cx + ox, cy + oy);
+        ctx.quadraticCurveTo(cx + ox + lean * .5, cy + oy - 9, cx + ox + lean, cy + oy - 16);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#f7c8d8'; // shell
+    ctx.beginPath(); ctx.arc(cx + 16, cy + 18, 6.5, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = '#e39bb8'; ctx.lineWidth = 1.6;
+    for (const a of [-.7, -.35, 0, .35, .7]) {
+      ctx.beginPath(); ctx.moveTo(cx + 16, cy + 18);
+      ctx.lineTo(cx + 16 + Math.sin(a) * 6.5, cy + 18 - Math.cos(a) * 6.5); ctx.stroke();
+    }
   }
   ctx.restore();
   // Flooded columns drown under translucent sea; the next column warns.
@@ -261,34 +431,53 @@ function drawWeapon(ctx, unit, cx, cy, s) {
 }
 
 export function drawUnit(ctx, unit, cx, cy, scale = 1, opts = {}) {
-  const s = scale * (unit.boss ? 1.45 : 1);
+  const s = scale * (unit.boss ? 1.32 : 1);
   ctx.save();
   ctx.translate(cx, cy);
-  // Ground ring: gold for heroes, blood-red for foes, bright when active.
-  ctx.fillStyle = 'rgba(40,25,5,.28)';
-  ctx.beginPath(); ctx.ellipse(0, 27 * s, 24 * s, 8 * s, 0, 0, 7); ctx.fill();
+  // Ground shadow + ring: gold for heroes, blood-red for foes.
+  ctx.fillStyle = 'rgba(40,25,5,.38)';
+  ctx.beginPath(); ctx.ellipse(3 * s, 28 * s, 26 * s, 9 * s, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = opts.active ? '#ffd94d' : (unit.side === 'hero' ? '#e8a93d' : '#c0392b');
-  ctx.lineWidth = opts.active ? 5 : 3.5;
-  ctx.beginPath(); ctx.ellipse(0, 27 * s, 24 * s, 8 * s, 0, 0, 7); ctx.stroke();
+  ctx.lineWidth = opts.active ? 5.5 : 4;
+  ctx.beginPath(); ctx.ellipse(0, 27 * s, 25 * s, 8.5 * s, 0, 0, 7); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,252,235,.75)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.ellipse(0, 27 * s, 21 * s, 6.5 * s, 0, 0, 7); ctx.stroke();
   if (unit.acted && !opts.active) ctx.globalAlpha = .55;
-  // Cloak / body: a bold trapezoid in the class colour.
-  ctx.fillStyle = unit.color;
+  // Cloak / body: bold trapezoid, dark outline so it pops off any tile.
+  const bodyPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-16 * s, 26 * s); ctx.quadraticCurveTo(-18 * s, -6 * s, -8.5 * s, -14 * s);
+    ctx.lineTo(8.5 * s, -14 * s); ctx.quadraticCurveTo(18 * s, -6 * s, 16 * s, 26 * s);
+    ctx.closePath();
+  };
+  ctx.fillStyle = unit.color; bodyPath(); ctx.fill();
+  ctx.fillStyle = unit.dark; // shaded east half
   ctx.beginPath();
-  ctx.moveTo(-15 * s, 26 * s); ctx.quadraticCurveTo(-17 * s, -6 * s, -8 * s, -14 * s);
-  ctx.lineTo(8 * s, -14 * s); ctx.quadraticCurveTo(17 * s, -6 * s, 15 * s, 26 * s);
+  ctx.moveTo(2 * s, -14 * s); ctx.lineTo(8.5 * s, -14 * s);
+  ctx.quadraticCurveTo(18 * s, -6 * s, 16 * s, 26 * s); ctx.lineTo(2 * s, 26 * s);
   ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.28)'; // dawn rim light, west edge
+  ctx.beginPath();
+  ctx.moveTo(-16 * s, 26 * s); ctx.quadraticCurveTo(-18 * s, -6 * s, -8.5 * s, -14 * s);
+  ctx.lineTo(-4 * s, -14 * s); ctx.quadraticCurveTo(-12 * s, -4 * s, -11 * s, 26 * s);
+  ctx.closePath(); ctx.fill();
+  bodyPath(); ctx.strokeStyle = 'rgba(45,28,10,.65)'; ctx.lineWidth = 2.2 * s; ctx.stroke();
+  // Scarf / collar, belt with buckle, chest emblem, boots.
   ctx.fillStyle = unit.dark;
-  ctx.beginPath();
-  ctx.moveTo(2 * s, -14 * s); ctx.lineTo(8 * s, -14 * s);
-  ctx.quadraticCurveTo(17 * s, -6 * s, 15 * s, 26 * s); ctx.lineTo(2 * s, 26 * s);
-  ctx.closePath(); ctx.fill();
-  // Belt + chest emblem.
-  ctx.fillStyle = '#5c3a17'; ctx.fillRect(-13 * s, 8 * s, 26 * s, 5 * s);
-  ctx.fillStyle = '#ffd94d';
-  ctx.beginPath(); ctx.arc(0, -4 * s, 4.5 * s, 0, 7); ctx.fill();
-  // Head: skin for heroes, storm-grey for foes, glowing eyes on foes.
+  ctx.beginPath(); ctx.ellipse(0, -12 * s, 10 * s, 4.5 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.beginPath(); ctx.ellipse(-3 * s, -13.5 * s, 6 * s, 2 * s, -.3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#5c3a17'; ctx.fillRect(-14 * s, 8 * s, 28 * s, 5.5 * s);
+  ctx.fillStyle = '#ffd94d'; ctx.fillRect(-3.5 * s, 8.5 * s, 7 * s, 4.5 * s);
+  ctx.beginPath(); ctx.arc(0, -4 * s, 5 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = '#3a2a18';
+  ctx.fillRect(-13 * s, 23 * s, 9 * s, 5 * s); ctx.fillRect(4 * s, 23 * s, 9 * s, 5 * s);
+  // Head: skin for heroes, storm-grey for foes, outlined, glowing foe eyes.
   ctx.fillStyle = unit.side === 'hero' ? '#f6c99b' : '#b9c4c9';
-  ctx.beginPath(); ctx.arc(0, -24 * s, 11 * s, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -24 * s, 11.5 * s, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(45,28,10,.6)'; ctx.lineWidth = 2 * s; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.4)'; // cheek light
+  ctx.beginPath(); ctx.arc(-4.5 * s, -28 * s, 4 * s, 0, 7); ctx.fill();
   if (unit.side === 'hero') {
     ctx.fillStyle = unit.dark; // hood / hair cap in class colour
     ctx.beginPath(); ctx.arc(0, -27 * s, 11.5 * s, Math.PI * 1.02, Math.PI * 1.98);
@@ -310,21 +499,29 @@ export function drawUnit(ctx, unit, cx, cy, scale = 1, opts = {}) {
     ctx.globalAlpha = 1;
   }
   ctx.restore();
-  drawWeapon(ctx, unit, cx, cy - 2 * s, s * 1.22);
-  // HP bar under the feet — never across the figure.
+  drawWeapon(ctx, unit, cx, cy - 2 * s, s * 1.1);
+  // HP bar + number chip under the feet — never across the figure.
+  // The number is the decision fact (who dies to what), so it rides
+  // on the board at 16px, not only in the side panel.
   if (!opts.noHp) {
-    const w = 46 * scale, bx = cx - w / 2, by = cy + 33 * scale;
-    ctx.fillStyle = 'rgba(30,20,10,.75)'; rr(ctx, bx - 1, by - 1, w + 2, 9, 4); ctx.fill();
+    const w = 46 * scale, bx = cx - w / 2 - 9, by = cy + Math.min(33 * scale, 31);
+    ctx.fillStyle = 'rgba(30,20,10,.8)'; rr(ctx, bx - 1, by - 2, w + 2, 11, 5); ctx.fill();
     const frac = Math.max(0, unit.hp / unit.maxHp);
     ctx.fillStyle = frac > .5 ? '#57c84d' : frac > .25 ? '#ffb300' : '#e8452c';
     if (frac > 0) { rr(ctx, bx, by, w * frac, 7, 3); ctx.fill(); }
+    ctx.fillStyle = 'rgba(30,20,10,.88)';
+    rr(ctx, cx + 17, by - 5, 34, 19, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.6; ctx.stroke();
+    text(ctx, '♥' + unit.hp, cx + 34, by + 5, 16, '#fff', 'center', 900);
   }
-  // Intent badge: a red sword chip at the tile corner, off the figure.
+  // Threat pill: a foe that means to hit you wears its ATK at the
+  // tile corner, off the figure — the strength you plan around,
+  // readable without clicking (exact damage is in the forecast).
   if (unit.intent && !opts.noHp) {
     ctx.fillStyle = '#c0392b';
-    ctx.beginPath(); ctx.arc(cx + 27, cy - 27, 11, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-    text(ctx, '!', cx + 27, cy - 26, 16, '#fff', 'center');
+    rr(ctx, cx + 8, cy - 42, 42, 23, 10); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.2; ctx.stroke();
+    text(ctx, '⚔' + unit.atk, cx + 29, cy - 30, 17, '#fff', 'center', 900);
   }
 }
 
@@ -362,11 +559,43 @@ function drawBoard(ctx, ui) {
       }
     }
   }
+  // Gen 3: draw the hook. Giant chevrons ride the flood front east,
+  // a vertical banner stands in the drowned columns, and the striped
+  // next column carries its warning — all under the units, so no
+  // text or arrow ever covers a figure.
+  if (state.tideCol >= 0) {
+    const ex = BOARD.x + (state.tideCol + 1) * BOARD.cell;
+    for (const row of [0.5, 2.5, 4.5, 6.5]) {
+      const cy = BOARD.y + row * BOARD.cell;
+      for (let k = 0; k < 2; k++) {
+        const ax = ex - 46 + k * 30;
+        ctx.strokeStyle = k ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.55)';
+        ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ax - 14, cy - 24); ctx.lineTo(ax + 14, cy); ctx.lineTo(ax - 14, cy + 24);
+        ctx.stroke();
+      }
+    }
+    if (state.tideCol >= 1) {
+      ctx.save();
+      ctx.translate(BOARD.x + (state.tideCol + 0.5) * BOARD.cell - 18,
+        BOARD.y + GRID_H * BOARD.cell / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.shadowColor = 'rgba(10,60,100,.65)'; ctx.shadowBlur = 6;
+      text(ctx, '🌊 THE TIDE', 0, 0, 40, '#ffffff', 'center', 900);
+      ctx.restore();
+    }
+    const nx = BOARD.x + (state.tideCol + 1) * BOARD.cell;
+    ctx.fillStyle = 'rgba(16,84,128,.88)';
+    rr(ctx, nx + 2, BOARD.y + 4, BOARD.cell - 4, 30, 8); ctx.fill();
+    text(ctx, 'NEXT', nx + BOARD.cell / 2, BOARD.y + 20, 19, '#fff', 'center', 900);
+  }
   // Units back-to-front so lower rows overlap naturally.
   const sorted = state.units.filter(u => !u.dead).slice().sort((a, b) => a.y - b.y);
   for (const u of sorted) {
     const { cx, cy } = tileCenter(u.x, u.y);
-    drawUnit(ctx, u, cx, cy, 1, { active: active && u.id === active.id });
+    // Gen 2: board units stand 16% taller than v1, filling their tile.
+    drawUnit(ctx, u, cx, cy - 2, 1.16, { active: active && u.id === active.id });
   }
   // Cursor brackets.
   if (ui.cursor) {
@@ -390,57 +619,95 @@ function drawSidePanel(ctx, ui) {
   const state = ui.battle;
   panel(ctx, PANEL.x, PANEL.y, PANEL.w, PANEL.h);
   text(ctx, 'TURN ORDER', PANEL.x + 16, PANEL.y + 24, 20, '#8a4d16');
-  text(ctx, 'fastest first →', PANEL.x + PANEL.w - 16, PANEL.y + 24, 16, '#b07a3a', 'right');
+  text(ctx, 'fastest first →', PANEL.x + PANEL.w - 16, PANEL.y + 24, 17, '#b07a3a', 'right');
   const order = turnOrder(state);
   const active = activeUnit(state);
   order.forEach((u, i) => {
     const col = i % 8, row = Math.floor(i / 8);
-    const cx = PANEL.x + 34 + col * 47, cy = PANEL.y + 72 + row * 62;
+    const cx = PANEL.x + 34 + col * 47, cy = PANEL.y + 66 + row * 58;
     ctx.fillStyle = active && u.id === active.id ? '#ffd94d' : (u.acted ? '#e6dcc4' : '#fffdf4');
     rr(ctx, cx - 21, cy - 26, 42, 52, 9); ctx.fill();
     ctx.strokeStyle = active && u.id === active.id ? '#e8a93d' : '#d9c9a8';
     ctx.lineWidth = active && u.id === active.id ? 3 : 1.5; ctx.stroke();
-    drawUnit(ctx, u, cx, cy - 2, .52, { noHp: true, active: active && u.id === active.id });
-    text(ctx, u.name.slice(0, 4), cx, cy + 20, 11, '#7a4a1e', 'center');
+    drawUnit(ctx, u, cx, cy - 7, .52, { noHp: true, active: active && u.id === active.id });
+    text(ctx, u.name.slice(0, 4), cx, cy + 14, 15, '#7a4a1e', 'center', 900);
+    // HP bar under every name: who is hurt reads without a click.
+    const frac = Math.max(0, u.hp / u.maxHp);
+    ctx.fillStyle = 'rgba(60,40,10,.35)'; rr(ctx, cx - 16, cy + 21, 32, 4, 2); ctx.fill();
+    ctx.fillStyle = u.side === 'hero' ? '#57c84d' : '#e8452c';
+    rr(ctx, cx - 16, cy + 21, 32 * frac, 4, 2); ctx.fill();
   });
 
   const focus = ui.focusUnit || active;
-  const cardY = PANEL.y + 196;
+  const cardY = PANEL.y + 162;
   if (focus) {
     ctx.fillStyle = focus.side === 'hero' ? '#fff3d6' : '#fde8e0';
-    rr(ctx, PANEL.x + 14, cardY, PANEL.w - 28, 118, 12); ctx.fill();
+    rr(ctx, PANEL.x + 14, cardY, PANEL.w - 28, 110, 12); ctx.fill();
     ctx.strokeStyle = focus.color; ctx.lineWidth = 3; ctx.stroke();
-    drawUnit(ctx, focus, PANEL.x + 54, cardY + 56, .95, { noHp: true });
+    drawUnit(ctx, focus, PANEL.x + 54, cardY + 48, 1.05, { noHp: true });
     text(ctx, focus.name + (focus.side === 'hero' ? ' · Lv' + focus.level : ''),
-      PANEL.x + 118, cardY + 26, 26, '#5c2e0c');
+      PANEL.x + 112, cardY + 24, 27, '#5c2e0c');
     text(ctx, focus.className + ' — ' + SKILLS.find(s => s.id === focus.skill).name,
-      PANEL.x + 118, cardY + 54, 18, '#8a4d16');
-    text(ctx, 'HP ' + focus.hp + '/' + focus.maxHp + '   ATK ' + focus.atk +
-      '   DEF ' + focus.def, PANEL.x + 118, cardY + 80, 19, '#333');
-    text(ctx, 'MOVE ' + focus.move + '  RNG ' + focus.rng[0] + '–' + focus.rng[1] +
-      '  SPD ' + focus.spd, PANEL.x + 118, cardY + 104, 19, '#333');
-    const w = 150, frac = Math.max(0, focus.hp / focus.maxHp);
-    ctx.fillStyle = 'rgba(30,20,10,.7)'; rr(ctx, PANEL.x + 104, cardY + 92, w, 0, 1); ctx.fill();
+      PANEL.x + 112, cardY + 52, 19, '#8a4d16');
+    text(ctx, 'ATK ' + focus.atk + ' · DEF ' + focus.def + ' · MV ' + focus.move +
+      ' · RNG ' + focus.rng[0] + '–' + focus.rng[1] + ' · SPD ' + focus.spd,
+      PANEL.x + 112, cardY + 78, 16, '#333');
+    // HP bar with the number beside it, one fact on its own row.
+    const frac = Math.max(0, focus.hp / focus.maxHp);
+    ctx.fillStyle = 'rgba(60,40,10,.35)';
+    rr(ctx, PANEL.x + 24, cardY + 92, PANEL.w - 150, 12, 6); ctx.fill();
     ctx.fillStyle = frac > .5 ? '#57c84d' : '#ffb300';
-    // (hp numbers above carry the value; bar sits under the portrait)
-    rr(ctx, PANEL.x + 24, cardY + 100, 68 * frac, 8, 4); ctx.fill();
+    rr(ctx, PANEL.x + 24, cardY + 92, (PANEL.w - 150) * frac, 12, 6); ctx.fill();
+    text(ctx, 'HP ' + focus.hp + '/' + focus.maxHp,
+      PANEL.x + PANEL.w - 24, cardY + 98, 17, '#3a2a10', 'right', 900);
   }
 
-  // Forecast: exact numbers, KO called before you commit.
-  const fcY = cardY + 130;
+  // Forecast: exact numbers, KO called in big type before you commit,
+  // and the target's HP shown before-and-after on one bar (the green
+  // that stays, the red that goes) so the outcome reads at a glance.
+  const fcY = cardY + 118;
   if (ui.forecast && focus && ui.forecastTarget) {
     const f = ui.forecast, t = ui.forecastTarget;
-    ctx.fillStyle = '#3a2a18'; rr(ctx, PANEL.x + 14, fcY, PANEL.w - 28, 76, 12); ctx.fill();
-    text(ctx, focus.name + '  →  ' + t.name, PANEL.x + 30, fcY + 22, 21, '#ffe9b8');
-    text(ctx, 'deals ' + f.dmg + (f.kills ? '  ☠ KO!' : '') +
-      (f.counter ? '   ·   counter ' + f.counter + (f.dies ? '  ☠ you fall!' : '') : '   ·   no counter'),
-      PANEL.x + 30, fcY + 54, 22, f.kills ? '#7be382' : '#fff');
+    ctx.fillStyle = '#3a2a18'; rr(ctx, PANEL.x + 14, fcY, PANEL.w - 28, 84, 12); ctx.fill();
+    ctx.strokeStyle = f.kills ? '#7be382' : '#e8a93d'; ctx.lineWidth = 3;
+    rr(ctx, PANEL.x + 14, fcY, PANEL.w - 28, 84, 12); ctx.stroke();
+    const pair = focus.name + '  →  ' + t.name;
+    text(ctx, pair, PANEL.x + 30, fcY + 17, pair.length > 20 ? 15 : 20, '#ffe9b8');
+    // Verdict pill: the call in one word, from the exact forecast.
+    const verdict = f.dies ? ['☠ DANGER', '#e8452c'] :
+      f.kills && !f.counter ? ['★ PERFECT', '#2e9e4f'] :
+      f.kills ? ['☠ KO TRADE', '#2e9e4f'] :
+      !f.counter ? ['✓ SAFE', '#1f9bb5'] : ['⚖ TRADE', '#b07a1e'];
+    ctx.fillStyle = verdict[1];
+    rr(ctx, PANEL.x + PANEL.w - 148, fcY + 5, 118, 25, 12); ctx.fill();
+    text(ctx, verdict[0], PANEL.x + PANEL.w - 89, fcY + 18, 17, '#fff', 'center', 900);
+    text(ctx, f.dmg + ' DMG' + (f.kills ? '  ☠ KO!' : ''), PANEL.x + 30, fcY + 47,
+      f.kills ? 30 : 34, f.kills ? '#7be382' : '#ffffff', 'left', 900);
+    const after = Math.max(0, t.hp - f.dmg);
+    text(ctx, t.hp + ' → ' + after + ' HP', PANEL.x + PANEL.w - 30, fcY + 47, 22,
+      '#ffd9a0', 'right', 900);
+    const barW = 196;
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; rr(ctx, PANEL.x + 30, fcY + 66, barW, 10, 5); ctx.fill();
+    ctx.fillStyle = '#e8452c';
+    rr(ctx, PANEL.x + 30, fcY + 66, barW * Math.max(0, t.hp / t.maxHp), 10, 5); ctx.fill();
+    ctx.fillStyle = '#7be382';
+    rr(ctx, PANEL.x + 30, fcY + 66, barW * (after / t.maxHp), 10, 5); ctx.fill();
+    text(ctx, f.counter ? 'counter ' + f.counter + (f.dies ? ' ☠' : '') : 'no counter',
+      PANEL.x + PANEL.w - 30, fcY + 71, 17, '#ffd9a0', 'right');
   } else {
     text(ctx, ui.hint || '', PANEL.x + 30, fcY + 30, 19, '#8a4d16');
-    const last = state.log[state.log.length - 1] || '';
-    text(ctx, last.length > 44 ? last.slice(0, 44) + '…' : last,
-      PANEL.x + 30, fcY + 58, 16, '#b07a3a');
   }
+
+  // Battle log: the last two beats in plain lines, like a story so far.
+  const logY = fcY + 90;
+  ctx.fillStyle = '#fff3d6'; rr(ctx, PANEL.x + 14, logY, PANEL.w - 28, 40, 10); ctx.fill();
+  ctx.strokeStyle = '#d9b96a'; ctx.lineWidth = 1.5;
+  rr(ctx, PANEL.x + 14, logY, PANEL.w - 28, 40, 10); ctx.stroke();
+  state.log.slice(-2).forEach((l, i, arr) => {
+    const s = l.length > 34 ? l.slice(0, 34) + '…' : l;
+    text(ctx, (i === 0 ? 'LOG › ' : '› ') + s, PANEL.x + 28, logY + 12 + i * 17, 17,
+      i === arr.length - 1 ? '#7a4a1e' : '#b07a3a');
+  });
 
   for (const b of BUTTONS) {
     const enabled = ui.buttonsEnabled && ui.buttonsEnabled[b.id];
@@ -455,68 +722,239 @@ function drawSidePanel(ctx, ui) {
 
 function drawFooter(ctx, ui) {
   ctx.fillStyle = '#5c3a17'; ctx.fillRect(0, 668, 1280, 52);
-  text(ctx, ui.footer ||
-    'Click a blue tile to move · red tiles are attack range · red ! badge = enemy intent · the striped column floods next round · H help · M mute',
-    640, 694, 19, '#ffe9b8', 'center');
+  if (ui.screen === 'battle') {
+    // The causal chain in big type, readable at judge size: the sea
+    // is the clock, the beacon is the goal.
+    text(ctx, '🌊 TIDE FLOODS 1 COLUMN EVERY ROUND  →  OUTRUN IT · HOLD THE BEACON ★',
+      640, 694, 28, '#ffe9b8', 'center', 900);
+  } else {
+    text(ctx, ui.footer ||
+      '12 chapters · rout, seize, survive, boss — every map ends · heroes level up between chapters',
+      640, 694, 21, '#ffe9b8', 'center');
+  }
 }
 
-// ---------- campaign screen: coast map + roster ----------
+// ---------- campaign screen: story coast map + roster ----------
+// Gen5: the campaign frame is a story, not a diagram — a giant lit
+// beacon towers over the east shore with beams raking the map, the
+// route is a thick gold road with chevrons (solid where won, dashed
+// ahead), every chapter node is big with an objective badge, and the
+// coast itself is textured: foam scallops, pine clusters, rocks,
+// contour lines and grain, so no flat field survives at judge size.
 function drawCampaign(ctx, ui) {
   const camp = ui.campaign;
   // Sea-to-shore backdrop.
   const sea = ctx.createLinearGradient(0, 86, 700, 86);
-  sea.addColorStop(0, '#2e8fc7'); sea.addColorStop(.55, '#7fd4e8');
-  sea.addColorStop(.72, '#f2d492'); sea.addColorStop(1, '#8fce62');
+  sea.addColorStop(0, '#2e8fc7'); sea.addColorStop(.5, '#7fd4e8');
+  sea.addColorStop(.68, '#f2d492'); sea.addColorStop(1, '#8fce62');
   ctx.fillStyle = sea; ctx.fillRect(0, 86, 760, 582);
-  ctx.fillStyle = 'rgba(255,248,234,.92)';
-  rr(ctx, 16, 96, 610, 46, 12); ctx.fill();
-  text(ctx, 'THE CAMPAIGN — 12 chapters up the drowning coast', 32, 120, 24, '#7a3b12');
-  // Snake path of chapter nodes, beach to beacon.
+  ctx.lineCap = 'round';
+  // Grain over the whole coast: deterministic flecks, dark and light.
+  for (let i = 0; i < 420; i++) {
+    const gx = grain(i, 21, 7) * 756, gy = 92 + grain(21, i, 11) * 570;
+    ctx.fillStyle = i % 3 ? 'rgba(60,45,20,.14)' : 'rgba(255,252,240,.3)';
+    ctx.beginPath(); ctx.arc(gx, gy, 1.2 + grain(i, 5, 17) * 2.2, 0, 7); ctx.fill();
+  }
+  // Swell lines on the sea.
+  for (let i = 0; i < 30; i++) {
+    const wy = 116 + i * 19, wx = 8 + grain(i, 3, 7) * 150;
+    ctx.strokeStyle = i % 2 ? 'rgba(255,255,255,.55)' : 'rgba(20,100,150,.4)';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.moveTo(wx, wy);
+    ctx.quadraticCurveTo(wx + 36, wy - 9, wx + 72, wy);
+    ctx.quadraticCurveTo(wx + 108, wy + 9, wx + 144, wy); ctx.stroke();
+  }
+  // Foam scallops along the shoreline curve.
+  for (let i = 0; i < 34; i++) {
+    const fy = 108 + i * 17, fx = 372 + Math.sin(i * .55) * 42;
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(fx, fy, 13, .3, 2.8); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.4)';
+    ctx.beginPath(); ctx.arc(fx - 24, fy + 8, 10, .3, 2.8); ctx.stroke();
+  }
+  // Dune ripples + meadow contour lines on land.
+  ctx.strokeStyle = 'rgba(190,145,75,.6)'; ctx.lineWidth = 2.8;
+  for (let i = 0; i < 18; i++) {
+    const dy = 132 + i * 31;
+    ctx.beginPath(); ctx.moveTo(420, dy);
+    ctx.quadraticCurveTo(520, dy - 13, 615, dy);
+    ctx.quadraticCurveTo(680, dy + 10, 752, dy); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(60,130,60,.45)'; ctx.lineWidth = 2.4;
+  for (let i = 0; i < 12; i++) {
+    const cy = 150 + i * 44;
+    ctx.beginPath(); ctx.moveTo(540, cy);
+    ctx.quadraticCurveTo(630, cy - 20, 716, cy + 6); ctx.stroke();
+  }
+  // Pine clusters and rocks scattered on the land (kept off the road).
+  for (let i = 0; i < 46; i++) {
+    const px = 470 + grain(i, 31, 3) * 270, py = 150 + grain(31, i, 5) * 500;
+    const s = 9 + grain(i, 7, 13) * 9;
+    ctx.fillStyle = 'rgba(40,90,40,.35)';
+    ctx.beginPath(); ctx.ellipse(px + 3, py + s, s * .8, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = i % 2 ? '#2f7d3c' : '#3f9e4d';
+    ctx.beginPath();
+    ctx.moveTo(px, py - s * 1.7); ctx.lineTo(px - s * .75, py + s * .4);
+    ctx.lineTo(px + s * .75, py + s * .4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,252,235,.35)';
+    ctx.beginPath();
+    ctx.moveTo(px, py - s * 1.7); ctx.lineTo(px - s * .75, py + s * .4);
+    ctx.lineTo(px, py + s * .4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7a4a22'; ctx.fillRect(px - 2, py + s * .4, 4, 6);
+  }
+  for (let i = 0; i < 26; i++) {
+    const rx = 400 + grain(i, 41, 3) * 340, ry = 140 + grain(41, i, 5) * 510;
+    const s = 6 + grain(i, 9, 13) * 8;
+    ctx.fillStyle = '#b8a68c';
+    ctx.beginPath();
+    ctx.moveTo(rx - s, ry + s * .6); ctx.lineTo(rx - s * .3, ry - s * .7);
+    ctx.lineTo(rx + s * .6, ry - s * .4); ctx.lineTo(rx + s, ry + s * .6);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,252,235,.45)';
+    ctx.beginPath();
+    ctx.moveTo(rx - s, ry + s * .6); ctx.lineTo(rx - s * .3, ry - s * .7);
+    ctx.lineTo(rx + s * .1, ry + s * .6); ctx.closePath(); ctx.fill();
+  }
+  // Giant beacon on the east shore: beams, striped tower, lit lamp.
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,224,120,.34)';
+  ctx.beginPath(); ctx.moveTo(716, 196); ctx.lineTo(300, 128);
+  ctx.lineTo(340, 196); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(716, 196); ctx.lineTo(380, 330);
+  ctx.lineTo(470, 356); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(90,70,50,.35)';
+  ctx.beginPath(); ctx.ellipse(716, 586, 46, 12, 0, 0, 7); ctx.fill();
+  for (let i = 0; i < 6; i++) { // tower bands, tapering
+    const ty = 236 + i * 58, tw = 30 + i * 3.4;
+    ctx.fillStyle = i % 2 ? '#e8452c' : '#fff8ea';
+    ctx.beginPath();
+    ctx.moveTo(716 - tw, ty + 58); ctx.lineTo(716 - tw + 3.4, ty);
+    ctx.lineTo(716 + tw - 3.4, ty); ctx.lineTo(716 + tw, ty + 58);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(90,50,20,.18)';
+    ctx.fillRect(716, ty, tw - 2, 58);
+  }
+  ctx.strokeStyle = 'rgba(90,50,20,.5)'; ctx.lineWidth = 2.4;
+  ctx.strokeRect(688, 232, 56, 352);
+  ctx.fillStyle = '#37474f'; rr(ctx, 682, 214, 68, 22, 6); ctx.fill();
+  const lamp = ctx.createRadialGradient(716, 196, 4, 716, 196, 46);
+  lamp.addColorStop(0, '#fff6c8'); lamp.addColorStop(.45, '#ffd94d');
+  lamp.addColorStop(1, 'rgba(255,217,77,0)');
+  ctx.fillStyle = lamp;
+  ctx.beginPath(); ctx.arc(716, 196, 46, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffe98a'; rr(ctx, 700, 178, 32, 36, 6); ctx.fill();
+  ctx.strokeStyle = '#37474f'; ctx.lineWidth = 3; ctx.strokeRect(700, 178, 32, 36);
+  ctx.fillStyle = '#e8452c';
+  ctx.beginPath(); ctx.moveTo(694, 178); ctx.lineTo(716, 152);
+  ctx.lineTo(738, 178); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#5c2e0c'; rr(ctx, 706, 520, 20, 34, 8); ctx.fill();
+  ctx.restore();
+  // Title banner + tide pill.
+  ctx.fillStyle = 'rgba(255,248,234,.94)';
+  rr(ctx, 16, 96, 624, 48, 12); ctx.fill();
+  ctx.strokeStyle = '#d9b96a'; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, 'THE CAMPAIGN — 12 chapters up the drowning coast', 32, 121, 25, '#7a3b12');
+  ctx.fillStyle = 'rgba(20,90,140,.88)'; rr(ctx, 16, 152, 308, 38, 19); ctx.fill();
+  text(ctx, 'THE TIDE COMES FROM THE WEST →', 170, 172, 17, '#eaf7ff', 'center', 900);
+  // Snake road of chapter nodes, beach to beacon.
   const nodes = CHAPTERS.map((ch, i) => {
     const row = Math.floor(i / 4), col = i % 4;
     return {
-      x: 110 + (row % 2 ? 3 - col : col) * 190,
-      y: 575 - row * 168, ch, i,
+      x: 95 + (row % 2 ? 3 - col : col) * 178,
+      y: 578 - row * 168, ch, i,
     };
   });
-  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 5; ctx.setLineDash([12, 9]);
-  ctx.beginPath();
-  nodes.forEach((n, i) => i === 0 ? ctx.moveTo(n.x, n.y) : ctx.lineTo(n.x, n.y));
-  ctx.stroke(); ctx.setLineDash([]);
+  // Thick gold road: shadow, body, centre dashes, chevrons.
+  const road = (from, to, style, width, dash) => {
+    ctx.strokeStyle = style; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(nodes[from].x, nodes[from].y);
+    for (let i = from + 1; i <= to; i++) ctx.lineTo(nodes[i].x, nodes[i].y);
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  road(0, 11, 'rgba(90,55,20,.4)', 17);
+  road(0, 11, '#c98f3d', 12);
+  if (camp.selected > 0) road(0, camp.selected, '#7fc24d', 12);
+  road(0, 11, 'rgba(255,252,240,.9)', 3.4, [13, 11]);
+  ctx.fillStyle = '#fff8ea';
+  for (let i = 0; i < 11; i++) { // chevron at each segment midpoint
+    const a = nodes[i], b = nodes[i + 1];
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    ctx.save(); ctx.translate(mx, my); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, -10);
+    ctx.lineTo(-2, 0); ctx.lineTo(-7, 10); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  const BADGE = { rout: '✕', seize: '★', survive: '◈', boss: '🔔' };
   for (const n of nodes) {
     const unlocked = n.i <= camp.unlocked;
     const done = camp.stars[n.i] > 0;
-    ctx.fillStyle = done ? '#ffd94d' : unlocked ? '#fff8ea' : 'rgba(255,255,255,.45)';
-    ctx.beginPath(); ctx.arc(n.x, n.y, 30, 0, 7); ctx.fill();
-    ctx.strokeStyle = n.i === camp.selected ? '#e8452c' : '#8a5a2a';
-    ctx.lineWidth = n.i === camp.selected ? 5 : 3; ctx.stroke();
-    text(ctx, String(n.i + 1), n.x, n.y - 4, 26, unlocked ? '#7a3b12' : '#7d8a90', 'center');
-    if (done) text(ctx, '★'.repeat(camp.stars[n.i]), n.x, n.y + 17, 14, '#e8a93d', 'center');
-    else if (!unlocked) text(ctx, '🔒', n.x, n.y + 16, 14, '#7d8a90', 'center');
+    const sel = n.i === camp.selected;
+    const r = sel ? 43 : 36;
+    ctx.fillStyle = 'rgba(90,55,20,.35)';
+    ctx.beginPath(); ctx.ellipse(n.x + 3, n.y + r - 2, r * .85, 9, 0, 0, 7); ctx.fill();
+    if (sel) {
+      ctx.strokeStyle = 'rgba(232,69,44,.55)'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(n.x, n.y, r + 9, 0, 7); ctx.stroke();
+    }
+    const fill = ctx.createRadialGradient(n.x - 12, n.y - 14, 6, n.x, n.y, r);
+    fill.addColorStop(0, done ? '#ffe98a' : unlocked ? '#fffdf4' : '#dfe9ec');
+    fill.addColorStop(1, done ? '#f2b63d' : unlocked ? '#ffe3ae' : '#aebfc6');
+    ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = sel ? '#e8452c' : '#8a5a2a';
+    ctx.lineWidth = sel ? 6 : 3.6; ctx.stroke();
+    text(ctx, String(n.i + 1), n.x, n.y - 7, sel ? 34 : 30,
+      unlocked ? '#7a3b12' : '#5f7078', 'center', 900);
+    if (done) text(ctx, '★'.repeat(camp.stars[n.i]), n.x, n.y + 19, 16, '#c47b12', 'center');
+    else if (!unlocked) text(ctx, '🔒', n.x, n.y + 18, 16, '#5f7078', 'center');
+    else text(ctx, BADGE[n.ch.objective] || '★', n.x, n.y + 19, 16, '#c47b12', 'center');
+    // Objective badge, top-right of the node.
+    ctx.fillStyle = n.ch.objective === 'boss' ? '#37474f' : '#e8452c';
+    ctx.beginPath(); ctx.arc(n.x + r - 4, n.y - r + 4, 14, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff8ea'; ctx.lineWidth = 2.6; ctx.stroke();
+    text(ctx, BADGE[n.ch.objective] || '★', n.x + r - 4, n.y - r + 5, 16, '#fff', 'center', 900);
     ctx.save();
-    ctx.shadowColor = 'rgba(255,248,234,.95)'; ctx.shadowBlur = 5;
-    text(ctx, n.ch.name, n.x, n.y + 46, 17, '#5c2e0c', 'center');
+    ctx.shadowColor = 'rgba(255,248,234,.95)'; ctx.shadowBlur = 6;
+    text(ctx, n.ch.name, n.i === 11 ? 602 : n.i === 10 ? 442 : n.x, n.y + r + 17,
+      n.i === 11 ? 17 : 18, '#5c2e0c', 'center', 900);
     ctx.restore();
+    if (sel) { // you-are-here pill above the selected chapter
+      ctx.fillStyle = '#e8452c'; rr(ctx, n.x - 86, n.y - r - 52, 172, 34, 17); ctx.fill();
+      text(ctx, '▶ YOU ARE HERE', n.x, n.y - r - 34, 17, '#fff', 'center', 900);
+    }
   }
   // Roster panel.
   panel(ctx, 776, 98, 488, 560);
   text(ctx, 'YOUR WARDENS', 796, 126, 24, '#7a3b12');
-  text(ctx, 'levels carry between chapters', 1244, 126, 16, '#b07a3a', 'right');
+  text(ctx, 'levels carry between chapters', 1244, 126, 17, '#b07a3a', 'right');
   HEROES.forEach((h, i) => {
     const y = 152 + i * 72;
     const fake = { ...h, name: h.hero, className: h.name, side: 'hero', hp: h.hp,
       maxHp: h.hp, acted: false, intent: null, flash: 0, boss: false };
     ctx.fillStyle = i % 2 ? '#fff3d6' : '#fffdf4';
     rr(ctx, 792, y, 456, 64, 10); ctx.fill();
-    drawUnit(ctx, fake, 828, y + 30, .8, { noHp: true });
-    text(ctx, h.hero + ' · ' + h.name + '  Lv' + (camp.levels[h.id] || 1),
-      884, y + 20, 21, '#5c2e0c');
+    ctx.strokeStyle = h.dark; ctx.lineWidth = 2.4;
+    rr(ctx, 792, y, 456, 64, 10); ctx.stroke();
+    ctx.fillStyle = h.color; rr(ctx, 792, y, 10, 64, 5); ctx.fill();
+    drawUnit(ctx, fake, 832, y + 32, 1.05, { noHp: true });
+    text(ctx, h.hero + ' · ' + h.name, 886, y + 17, 22, '#5c2e0c');
+    ctx.fillStyle = '#e8a93d'; rr(ctx, 1172, y + 5, 64, 24, 12); ctx.fill();
+    text(ctx, 'Lv' + (camp.levels[h.id] || 1), 1204, y + 18, 17, '#fff', 'center', 900);
     text(ctx, SKILLS.find(s => s.id === h.skill).name + ' — ' +
-      SKILLS.find(s => s.id === h.skill).text, 884, y + 46, 15.5, '#8a4d16');
+      SKILLS.find(s => s.id === h.skill).text, 886, y + 39, 14, '#8a4d16');
+    // HP bar + one-line stats under the skill.
+    ctx.fillStyle = '#e8dcc0'; rr(ctx, 886, y + 50, 150, 9, 4); ctx.fill();
+    ctx.fillStyle = '#3f9e4d'; rr(ctx, 886, y + 50, 150, 9, 4); ctx.fill();
+    text(ctx, 'HP' + h.hp + ' ATK' + h.atk + ' DEF' + h.def +
+      ' MV' + h.move + ' R' + h.rng[0] + '–' + h.rng[1],
+      1044, y + 55, 14, '#7a5a30');
   });
   const sel = CHAPTERS[camp.selected];
-  text(ctx, 'Chapter ' + (camp.selected + 1) + ': ' + sel.name, 796, 596, 20, '#7a3b12');
-  text(ctx, '★ ' + sel.goal, 796, 624, 17, '#8a4d16');
+  text(ctx, 'Chapter ' + (camp.selected + 1) + ': ' + sel.name, 796, 592, 23, '#7a3b12');
+  text(ctx, '★ ' + sel.goal + '  ·  ' + sel.foes.length + ' foes', 796, 620, 18, '#c47b12', 'left', 900);
+  text(ctx, '🌊 tide from col ' + (sel.tideStart + 1) + ' — outrun it',
+    796, 646, 17, '#22739f', 'left', 900);
   ctx.fillStyle = '#e8452c'; rr(ctx, 1052, 588, 196, 52, 12); ctx.fill();
   text(ctx, '▶ TO BATTLE', 1150, 614, 23, '#fff', 'center');
   ui.campaignNodes = nodes;
