@@ -1,15 +1,17 @@
-# TIDEWARD — hold the beacon, the sea is coming
+# TIDEWARD — outrun the tide, hold the beacon
+
+**Every round the tide floods one more column of the grid.** Six
+wardens hold a lighthouse on a bright dawn shore against wreckage
+husks walking out of the surf — the map itself is the clock.
 
 **12 chapters · 6 heroes · 8 enemy kinds · 18 skills · 9 terrains**
+— visible initiative turn order, blue move tiles, red attack range,
+exact damage/counter/KO forecasts with no dice, enemy intent on the
+board, and four objective kinds on maps that always end.
 
 [![make.fun · best-turn-based-tactics-game-20261213-1600](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
 [![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/bjh33396fan-hash/tactics-1214/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
-[![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/bjh33396fan-hash/tactics-1214/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
-
-The storm drowned the coast road, and things built from wreckage are
-walking out of the surf to put the lighthouse out. Six wardens hold
-the beacon on a bright dawn shore — and the map itself is the clock:
-**every round the tide floods one more column of the grid.**
+[![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/bjh33396fan-hash/tactics-1214/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_campaign=best-turn-based-tactics-game-20261213-1600)
 
 ## How to play
 

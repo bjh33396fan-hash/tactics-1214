@@ -7,16 +7,18 @@
 //   . sand    , grass   T pinewood (cover)   ^ high rock (+2 dmg, +1 range for bows)
 //   ~ shallow (tide walks here first)   W deep water (impassable)
 //   # ruin wall (impassable)   B the beacon (seize it)   = causeway
+// Palette is saturated and solid — gold sand, deep grass, dark pine,
+// blue water — so every tile reads as real ground at a glance.
 export const TERRAIN = {
-  '.': { name: 'Sand',      cost: 1, def: 0, color: '#f2d492', edge: '#e3c078' },
-  ',': { name: 'Grass',     cost: 1, def: 0, color: '#8fce62', edge: '#77b84e' },
-  'T': { name: 'Pinewood',  cost: 2, def: 2, color: '#5da653', edge: '#4a8a41', cover: true },
-  '^': { name: 'High rock', cost: 2, def: 1, color: '#c9b8a3', edge: '#a8917a', high: true },
-  '~': { name: 'Shallows',  cost: 2, def: 0, color: '#7fd4e8', edge: '#5cb8d4', wet: true },
-  'W': { name: 'Deep water', cost: 99, def: 0, color: '#2e8fc7', edge: '#22739f', wet: true },
-  '#': { name: 'Ruin wall', cost: 99, def: 0, color: '#9a8d7d', edge: '#7d7160' },
+  '.': { name: 'Sand',      cost: 1, def: 0, color: '#eebd5e', edge: '#d99a35' },
+  ',': { name: 'Grass',     cost: 1, def: 0, color: '#62b83e', edge: '#478f2a' },
+  'T': { name: 'Pinewood',  cost: 2, def: 2, color: '#3f8f3a', edge: '#2c6b28', cover: true },
+  '^': { name: 'High rock', cost: 2, def: 1, color: '#a98f6f', edge: '#84684a', high: true },
+  '~': { name: 'Shallows',  cost: 2, def: 0, color: '#45b6d9', edge: '#2a8fb5', wet: true },
+  'W': { name: 'Deep water', cost: 99, def: 0, color: '#1b74ad', edge: '#12567f', wet: true },
+  '#': { name: 'Ruin wall', cost: 99, def: 0, color: '#7d6c55', edge: '#5d4f3c' },
   'B': { name: 'Beacon',    cost: 1, def: 2, color: '#ffd94d', edge: '#e0b62e', beacon: true },
-  '=': { name: 'Causeway',  cost: 1, def: 0, color: '#d9c9a8', edge: '#bfa87f' },
+  '=': { name: 'Causeway',  cost: 1, def: 0, color: '#c2a26e', edge: '#9c7d4c' },
 };
 
 // Six hero classes. move = tiles per turn, rng = [min,max] attack range,

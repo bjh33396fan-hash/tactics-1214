@@ -1,8 +1,9 @@
-// ROLE: the rules of TIDEWARD — initiative turn order, movement and
-// range, exact damage forecasts with counters, enemy AI with visible
-// intent, the flooding tide, four objective kinds (rout / seize /
-// survive / boss) and a robot that plays whole chapters to prove every
-// map ends. Pure logic, no drawing: render.js reads this state.
+// ROLE: the rules of TIDEWARD — every round the tide floods one
+// more column. Initiative turn order, movement and range, exact
+// damage forecasts with counters, enemy AI with visible intent,
+// four objective kinds (rout / seize / survive / boss) and a robot
+// that plays whole chapters to prove every map ends. Pure logic,
+// no drawing: render.js reads this state.
 
 import { CHAPTERS, ENEMIES, GRID_H, GRID_W, HEROES, TERRAIN } from './data.js';
 

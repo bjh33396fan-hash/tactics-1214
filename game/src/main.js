@@ -1,7 +1,8 @@
-// ROLE: TIDEWARD's conductor — mouse and keyboard input, the move →
-// attack/skill/wait flow with undo, enemy turns played out one by one,
-// campaign progress saved between chapters, and the four deterministic
-// screenshot scenes (?shot=1..4) rendered by the game's own code.
+// ROLE: TIDEWARD's conductor — outrun the flooding tide through
+// mouse and keyboard input, the move → attack/skill/wait flow with
+// undo, enemy turns played out one by one, campaign progress saved
+// between chapters, and the four deterministic screenshot scenes
+// (?shot=1..4) rendered by the game's own code.
 
 import { CHAPTERS, COUNTS, HEROES, SKILLS } from './data.js';
 import {
